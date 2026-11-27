@@ -114,6 +114,23 @@ def test_catalogo_de_prueba_tiene_12_productos(cliente):
     assert {p["moneda"] for p in productos} == {"PEN", "USD"}
 
 
+def test_vendedor_puede_subir_una_imagen_de_producto(cliente):
+    # PNG mínimo de 1 × 1 píxel; prueba el flujo JSON sin depender de archivos del equipo.
+    contenido = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    r = cliente.post("/api/productos/imagen", json={"nombre": "aceite.png", "contenido_base64": contenido})
+    assert r.status_code == 201, r.text
+    assert r.json()["url"].startswith("/media/productos/1/")
+    imagen = cliente.get(r.json()["url"])
+    assert imagen.status_code == 200
+    assert imagen.headers["content-type"] == "image/png"
+
+
+def test_carga_de_imagen_rechaza_formatos_no_permitidos(cliente):
+    r = cliente.post("/api/productos/imagen", json={"nombre": "archivo.txt", "contenido_base64": "dGV4dG8="})
+    assert r.status_code == 400
+    assert "JPG, PNG o WebP" in r.text
+
+
 NUEVO = {
     "nombres": "Luis", "apellidos": "Ramos", "tipo_documento": "DNI", "numero_documento": "41234567",
     "telefono": "999888777", "moneda": "PEN", "limite_credito": "300.00", "max_meses": 3,
@@ -143,14 +160,47 @@ def test_flujo_completo_de_un_cliente_nuevo(cliente):
 
     liquidacion = cliente.get(f"/api/clientes/{luis['id']}/liquidacion?cantidad=1").json()
     assert liquidacion["total"] == octubre["total_a_pagar"]
-    pago = cliente.post("/api/pagos", json={"cliente_id": luis["id"], "cantidad_estados": 1}).json()
+    sin_codigo = cliente.post("/api/pagos", json={
+        "cliente_id": luis["id"], "cantidad_estados": 1, "medio": "YAPE",
+    })
+    assert sin_codigo.status_code == 422
+    plin_sin_banco = cliente.post("/api/pagos", json={
+        "cliente_id": luis["id"], "cantidad_estados": 1, "medio": "PLIN", "referencia": "9876",
+    })
+    assert plin_sin_banco.status_code == 422
+    transferencia_sin_operacion = cliente.post("/api/pagos", json={
+        "cliente_id": luis["id"], "cantidad_estados": 1, "medio": "TRANSFERENCIA", "entidad": "BCP",
+    })
+    assert transferencia_sin_operacion.status_code == 422
+    pago = cliente.post("/api/pagos", json={
+        "cliente_id": luis["id"], "cantidad_estados": 1, "medio": "YAPE", "referencia": "042",
+    }).json()
     assert pago["total"] == octubre["total_a_pagar"]
+    assert pago["medio"] == "YAPE" and pago["referencia"] == "042"
     assert cliente.get(f"/api/clientes/{luis['id']}").json()["linea"]["disponible"] == "300.00"
 
     anulado = cliente.post(f"/api/pagos/{pago['numero']}/anular", json={"motivo": "Error de registro"}).json()
     assert anulado["estado"] == "ANULADO"
     despues = cliente.get(f"/api/clientes/{luis['id']}").json()
     assert despues["linea"]["usado"] == "44.00" and despues["estados_cuenta"][0]["estado"] == "PENDIENTE"
+
+
+def test_bajar_el_limite_por_debajo_de_la_deuda_deja_disponible_en_cero(cliente):
+    luis = cliente.post("/api/clientes", json=NUEVO).json()
+    arroz = next(p for p in cliente.get("/api/productos").json() if p["nombre"].startswith("Arroz"))
+    venta = {"cliente_id": luis["id"], "items": [{"producto_id": arroz["id"], "cantidad": "2"}]}
+    assert cliente.post("/api/ventas", json=venta).status_code == 200
+
+    actualizado = {**NUEVO, "limite_credito": "10.00"}
+    assert cliente.put(f"/api/clientes/{luis['id']}", json=actualizado).status_code == 200
+    detalle = cliente.get(f"/api/clientes/{luis['id']}").json()
+    assert detalle["linea"] == {"limite": "10.00", "usado": "44.00", "disponible": "0.00"}
+
+    bloqueada = cliente.post("/api/ventas", json={
+        "cliente_id": luis["id"], "items": [{"producto_id": arroz["id"], "cantidad": "1"}],
+    })
+    assert bloqueada.status_code == 400
+    assert "crédito disponible S/ 0.00" in bloqueada.json()["detail"]
 
 
 def test_no_se_anula_una_venta_ya_cobrada(cliente):

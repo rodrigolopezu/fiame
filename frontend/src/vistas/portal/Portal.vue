@@ -40,6 +40,9 @@ function salir() {
 }
 
 const moneda = computed(() => datos.value?.cliente.moneda || 'PEN')
+const excesoLinea = computed(() => Math.max(
+  0, Number(datos.value?.linea?.usado || 0) - Number(datos.value?.linea?.limite || 0),
+).toFixed(2))
 const estados = computed(() => datos.value.estados_cuenta.filter((ec) => ec.lineas.length))
 const cuotasPendientes = computed(() => datos.value.ventas
   .filter((v) => v.estado === 'VIGENTE')
@@ -86,10 +89,10 @@ const comprasSinFacturar = computed(() => datos.value.ventas.filter((v) => v.est
               {{ datos.estados_vencidos ? (modoVista.simple ? `${datos.estados_vencidos} ${datos.estados_vencidos === 1 ? 'mes atrasado' : 'meses atrasados'}` : `${datos.estados_vencidos} estado(s) de cuenta vencido(s)`) : datos.proximo_vencimiento ? `hasta el ${fecha(datos.proximo_vencimiento)}` : 'no tienes pagos pendientes' }}
             </div>
           </div>
-          <div class="tarjeta">
-            <div class="rotulo">{{ modoVista.simple ? 'Aún puedes fiar' : 'Línea de crédito disponible' }}</div>
+          <div class="tarjeta" :class="{ alerta: Number(excesoLinea) > 0 }">
+            <div class="rotulo">{{ Number(excesoLinea) > 0 ? 'Sin crédito disponible' : (modoVista.simple ? 'Aún puedes fiar' : 'Línea de crédito disponible') }}</div>
             <div class="valor">{{ dinero(datos.linea.disponible, moneda) }}</div>
-            <div class="chico suave">{{ modoVista.simple ? `tu máximo es ${dinero(datos.linea.limite, moneda)}` : `de ${dinero(datos.linea.limite, moneda)}` }}</div>
+            <div class="chico suave">{{ Number(excesoLinea) > 0 ? `tu deuda supera el límite en ${dinero(excesoLinea, moneda)}` : (modoVista.simple ? `tu máximo es ${dinero(datos.linea.limite, moneda)}` : `de ${dinero(datos.linea.limite, moneda)}`) }}</div>
           </div>
           <div class="tarjeta">
             <template v-if="modoVista.simple">

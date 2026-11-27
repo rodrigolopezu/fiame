@@ -17,24 +17,24 @@ function cambiarTipo(tipo) {
     <div class="grilla">
       <label class="campo">
         <span>Tipo <Ayuda texto="Efectiva: ya incluye la capitalización. Nominal: requiere indicar cada cuánto capitaliza." /></span>
-        <select :value="tasa.tipo" @change="cambiarTipo($event.target.value)">
+        <select :value="tasa.tipo" autocomplete="off" @change="cambiarTipo($event.target.value)">
           <option value="EFECTIVA">Efectiva</option>
           <option value="NOMINAL">Nominal</option>
         </select>
       </label>
       <label class="campo">
         <span>Periodo <Ayuda texto="Periodo en que está expresada la tasa. Ej.: anual para una TEA o TNA." /></span>
-        <select v-model="tasa.periodo">
+        <select v-model="tasa.periodo" autocomplete="off">
           <option v-for="[valor, nombre] in PERIODOS" :key="valor" :value="valor">{{ nombre }}</option>
         </select>
       </label>
       <label class="campo">
         <span>Valor (%) <Ayuda texto="Valor de la tasa en porcentaje, hasta 7 decimales. Ej.: 24 para una TEA de 24 %." /></span>
-        <input v-model="tasa.valor" inputmode="decimal" placeholder="24" />
+        <input v-model="tasa.valor" inputmode="decimal" autocomplete="off" placeholder="24" />
       </label>
       <label v-if="tasa.tipo === 'NOMINAL'" class="campo">
         <span>Capitalización <Ayuda texto="Cada cuánto se capitalizan los intereses. No puede ser mayor que el periodo de la tasa. Por defecto, diaria." /></span>
-        <select v-model="tasa.capitalizacion">
+        <select v-model="tasa.capitalizacion" autocomplete="off">
           <option v-for="[valor, nombre] in PERIODOS" :key="valor" :value="valor">{{ nombre }}</option>
         </select>
       </label>

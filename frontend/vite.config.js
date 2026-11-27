@@ -8,6 +8,7 @@ export default defineConfig({
     port: Number(process.env.PORT) || 5180,
     proxy: {
       '/api': 'http://127.0.0.1:8000',
+      '/media': 'http://127.0.0.1:8000',
     },
   },
 })

@@ -101,7 +101,7 @@ class SolicitudSimulacion(BaseModel):
 class LineaCredito(BaseModel):
     limite: Decimal
     usado: Decimal
-    disponible: Decimal
+    disponible: Decimal = Field(ge=0)
 
 
 class ResumenTasa(BaseModel):

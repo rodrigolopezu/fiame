@@ -3,6 +3,7 @@
 Todas las rutas trabajan sobre la tienda del vendedor que inició sesión. Antes de
 responder se generan los cortes pendientes hasta la fecha del sistema.
 """
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -18,6 +19,7 @@ from app.rutas_auth import identidad, Identidad, permitir_roles
 from app.bd import sesion
 from app.dominio import CERO, ReglaDeNegocio
 from app.finanzas.redondeo import a_porcentaje
+from app.imagenes import guardar_imagen_producto
 from app.json_exacto import exacto
 from app.servicios import clientes as svc_clientes, credito, sistema, tipo_cambio, vistas
 from app.servicios.seguridad import crear_token, leer_token, verificar_clave
@@ -153,6 +155,11 @@ class ProductoEntrada(BaseModel):
         return self
 
 
+class ImagenProductoEntrada(BaseModel):
+    nombre: str = Field(min_length=1, max_length=180)
+    contenido_base64: str = Field(min_length=4, max_length=2_800_000)
+
+
 def _producto(p: m.Producto) -> dict:
     return exacto({campo: getattr(p, campo) for campo in (
         "id", "nombre", "descripcion", "marca", "proveedor", "unidad_medida", "imagen_url", "moneda",
@@ -170,6 +177,15 @@ def _buscar_producto(c: Contexto, producto_id: int) -> m.Producto:
 def listar_productos(c: Contexto = Depends(contexto)):
     productos = c.s.scalars(select(m.Producto).where(m.Producto.tienda_id == c.tienda.id).order_by(m.Producto.nombre))
     return [_producto(p) for p in productos]
+
+
+@router.post("/productos/imagen", status_code=201)
+def subir_imagen_producto(datos: ImagenProductoEntrada, c: Contexto = Depends(contexto)):
+    url = guardar_imagen_producto(c.tienda.id, datos.contenido_base64)
+    sistema.auditar(c.s, c.usuario, "SUBIR_IMAGEN_PRODUCTO", "tienda", c.tienda.id,
+                    {"nombre_archivo": datos.nombre})
+    c.s.commit()
+    return {"url": url}
 
 
 @router.post("/productos")
@@ -198,8 +214,8 @@ class ClienteEntrada(BaseModel):
     nombres: str = Field(min_length=2, max_length=80)
     apellidos: str = Field(min_length=2, max_length=80)
     tipo_documento: Literal["DNI", "CE", "RUC"]
-    numero_documento: str = Field(pattern=r"^\d{8,12}$")
-    telefono: str | None = Field(default=None, pattern=r"^(\+?\d{6,14})?$")
+    numero_documento: str
+    telefono: str | None = None
     email: str | None = Field(default=None, max_length=120)
     direccion: str | None = Field(default=None, max_length=200)
     moneda: Moneda
@@ -210,11 +226,35 @@ class ClienteEntrada(BaseModel):
     tasa_compensatoria: TasaEntrada
     tasa_moratoria: TasaEntrada
 
+    @model_validator(mode="before")
+    @classmethod
+    def _normalizar_entrada(cls, datos):
+        if not isinstance(datos, dict):
+            return datos
+        normalizados = dict(datos)
+        if normalizados.get("numero_documento") is not None:
+            numero = "".join(str(normalizados["numero_documento"]).split())
+            if normalizados.get("tipo_documento") == "CE":
+                numero = numero.upper()
+            normalizados["numero_documento"] = numero
+        if normalizados.get("telefono") is not None:
+            normalizados["telefono"] = "".join(str(normalizados["telefono"]).split())
+        return normalizados
+
     @model_validator(mode="after")
-    def _documento(self):
-        largo = {"DNI": (8, 8), "RUC": (11, 11), "CE": (9, 12)}[self.tipo_documento]
-        if not largo[0] <= len(self.numero_documento) <= largo[1]:
-            raise ValueError(f"El {self.tipo_documento} debe tener {'-'.join(map(str, sorted(set(largo))))} dígitos")
+    def _validar_documento_y_telefono(self):
+        if self.tipo_documento == "DNI" and not re.fullmatch(r"[0-9]{8}", self.numero_documento):
+            raise ValueError("El DNI debe tener exactamente 8 dígitos")
+        if self.tipo_documento == "RUC" and not re.fullmatch(r"[0-9]{11}", self.numero_documento):
+            raise ValueError("El RUC debe tener exactamente 11 dígitos")
+        if self.tipo_documento == "CE" and not re.fullmatch(
+                r"[A-Z0-9][A-Z0-9-]{1,10}[A-Z0-9]", self.numero_documento):
+            raise ValueError(
+                "El carné de extranjería debe tener entre 3 y 12 caracteres: letras, números o guion; "
+                "el guion no puede estar al inicio ni al final"
+            )
+        if self.telefono and not re.fullmatch(r"9[0-9]{8}", self.telefono):
+            raise ValueError("El teléfono debe tener exactamente 9 dígitos y comenzar con 9")
         return self
 
     def datos(self) -> dict:
@@ -392,12 +432,28 @@ class PagoEntrada(BaseModel):
     cliente_id: int
     cantidad_estados: int = Field(default=1, ge=1)
     medio: MedioPago = "EFECTIVO"
+    entidad: str | None = Field(default=None, max_length=40)
+    referencia: str | None = Field(default=None, max_length=40)
+
+    @model_validator(mode="after")
+    def validar_referencia(self):
+        self.entidad = (self.entidad or "").strip() or None
+        self.referencia = (self.referencia or "").strip().upper() or None
+        if self.medio == "YAPE" and not re.fullmatch(r"\d{3}", self.referencia or ""):
+            raise ValueError("Para un pago por Yape ingresa el código de seguridad de 3 dígitos")
+        if self.medio in ("PLIN", "TRANSFERENCIA"):
+            if not self.entidad or len(self.entidad) < 2:
+                raise ValueError("Indica el banco donde verificaste el ingreso")
+            if not self.referencia or len(self.referencia) < 4:
+                raise ValueError("Ingresa una referencia de al menos 4 caracteres")
+        return self
 
 
 @router.post("/pagos", response_model=vistas.PagoVista)
 def registrar_pago(datos: PagoEntrada, c: Contexto = Depends(contexto)):
     cliente = _buscar_cliente(c, datos.cliente_id)
-    pago = credito.registrar_pago(c.s, cliente, datos.cantidad_estados, datos.medio, c.hoy, c.usuario)
+    pago = credito.registrar_pago(c.s, cliente, datos.cantidad_estados, datos.medio, c.hoy, c.usuario,
+                                  datos.referencia, datos.entidad)
     c.s.commit()
     return vistas.pago_vista(pago)
 
