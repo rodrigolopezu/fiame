@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ from app.imagenes import guardar_imagen_producto
 from app.json_exacto import exacto
 from app.servicios import clientes as svc_clientes, credito, sistema, tipo_cambio, vistas
 from app.servicios.seguridad import crear_token, leer_token, verificar_clave
+from app.validaciones import validar_documento_tienda, validar_telefono
 from app.simulador.esquemas import Dinero, MedioPago, Moneda, TasaEntrada
 
 router = APIRouter(prefix="/api")
@@ -79,12 +80,16 @@ class ConfiguracionEntrada(BaseModel):
 
 
 class TiendaEntrada(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     nombre: str = Field(min_length=2, max_length=120)
     giro: str = Field(min_length=2, max_length=40)
-    documento: str | None = Field(default=None, pattern=r"^(\d{8}|\d{11})?$")
-    telefono: str | None = Field(default=None, max_length=15)
+    documento: str | None = None
+    telefono: str | None = None
     direccion: str | None = Field(default=None, max_length=200)
     configuracion: ConfiguracionEntrada
+
+    _documento = field_validator("documento")(validar_documento_tienda)
+    _telefono = field_validator("telefono")(validar_telefono)
 
 
 def _tienda(c: Contexto) -> dict:
@@ -133,6 +138,7 @@ def ver_tipo_cambio(c: Contexto = Depends(contexto)):
 # ---------------------------------------------------------------- Catálogo
 
 class ProductoEntrada(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     nombre: str = Field(min_length=2, max_length=120)
     descripcion: str | None = Field(default=None, max_length=500)
     marca: str | None = Field(default=None, max_length=60)
@@ -211,6 +217,7 @@ def editar_producto(producto_id: int, datos: ProductoEntrada, c: Contexto = Depe
 # ---------------------------------------------------------------- Clientes
 
 class ClienteEntrada(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     nombres: str = Field(min_length=2, max_length=80)
     apellidos: str = Field(min_length=2, max_length=80)
     tipo_documento: Literal["DNI", "CE", "RUC"]
@@ -253,8 +260,11 @@ class ClienteEntrada(BaseModel):
                 "El carné de extranjería debe tener entre 3 y 12 caracteres: letras, números o guion; "
                 "el guion no puede estar al inicio ni al final"
             )
-        if self.telefono and not re.fullmatch(r"9[0-9]{8}", self.telefono):
-            raise ValueError("El teléfono debe tener exactamente 9 dígitos y comenzar con 9")
+        if not all(any(c.isalpha() for c in texto) for texto in (self.nombres, self.apellidos)):
+            raise ValueError("Los nombres y apellidos deben contener letras")
+        validar_telefono(self.telefono)
+        if self.email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.email):
+            raise ValueError("El correo no tiene un formato válido")
         return self
 
     def datos(self) -> dict:
@@ -439,7 +449,7 @@ class PagoEntrada(BaseModel):
     def validar_referencia(self):
         self.entidad = (self.entidad or "").strip() or None
         self.referencia = (self.referencia or "").strip().upper() or None
-        if self.medio == "YAPE" and not re.fullmatch(r"\d{3}", self.referencia or ""):
+        if self.medio == "YAPE" and not re.fullmatch(r"[0-9]{3}", self.referencia or ""):
             raise ValueError("Para un pago por Yape ingresa el código de seguridad de 3 dígitos")
         if self.medio in ("PLIN", "TRANSFERENCIA"):
             if not self.entidad or len(self.entidad) < 2:

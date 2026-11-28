@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+from app import semilla
 from app.bd import Base, Sesion, motor
 from app.main import app
 from app.semilla import CLAVE, CODIGOS, DUENO, SUPERADMIN, USUARIO, sembrar
@@ -158,3 +159,11 @@ def test_el_portal_no_muestra_quien_registro_cada_cosa(c):
     r = c.post("/api/portal", json={"codigo": CODIGOS["45781236"]}).json()
     assert r["ventas"] and r["pagos"]
     assert all(x["registrado_por"] is None for x in r["ventas"] + r["pagos"])
+
+
+def test_sin_datos_de_prueba_no_se_crea_ninguna_cuenta(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(semilla, "sembrar", lambda s: llamadas.append(s))
+    monkeypatch.setenv("FIAME_DATOS_PRUEBA", "0")
+    semilla.preparar()
+    assert llamadas == []

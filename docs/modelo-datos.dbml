@@ -203,6 +203,8 @@ Table pago {
   id bigserial [pk]
   fecha_pago date [not null]
   medio varchar(15) [not null, note: 'EFECTIVO | YAPE | PLIN | TRANSFERENCIA | OTRO']
+  entidad varchar(40) [note: 'Banco; PLIN y TRANSFERENCIA']
+  referencia varchar(40) [note: 'Código u operación del pago digital']
   total_mora numeric(12,2) [not null]
   total_interes numeric(12,2) [not null]
   total_capital numeric(12,2) [not null]

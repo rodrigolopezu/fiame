@@ -170,6 +170,8 @@ erDiagram
         BIGINT id PK
         DATE fecha_pago
         VARCHAR(15) medio "EFECTIVO | YAPE | PLIN | TRANSFERENCIA | OTRO"
+        VARCHAR(40) entidad "banco; PLIN y TRANSFERENCIA"
+        VARCHAR(40) referencia "código u operación del pago digital"
         NUMERIC total_mora "(12,2)"
         NUMERIC total_interes "(12,2)"
         NUMERIC total_capital "(12,2)"
@@ -430,6 +432,8 @@ El cliente y la tienda del pago se obtienen de los estados de cuenta que cancela
 | id | BIGINT | PK |
 | fecha_pago | DATE | Fecha real del pago (define los días de mora) |
 | medio | VARCHAR(15) | `EFECTIVO`, `YAPE`, `PLIN`, `TRANSFERENCIA`, `OTRO` |
+| entidad | VARCHAR(40) | Opcional. Banco donde se verificó el ingreso (Plin y transferencia) |
+| referencia | VARCHAR(40) | Opcional. Código de seguridad de Yape o referencia de la operación |
 | total_mora | NUMERIC(12,2) | |
 | total_interes | NUMERIC(12,2) | |
 | total_capital | NUMERIC(12,2) | |

@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.rutas_vendedor import ClienteEntrada
+from app.validaciones import validar_documento_tienda, validar_telefono
 
 
 BASE_CLIENTE = {
@@ -107,3 +108,21 @@ def test_telefono_requiere_nueve_digitos_y_empezar_con_nueve(telefono):
     with pytest.raises(ValidationError) as error:
         cliente_con_telefono(telefono)
     assert "El teléfono debe tener exactamente 9 dígitos y comenzar con 9" in str(error.value)
+
+
+@pytest.mark.parametrize("cambio", [{"nombres": "   "}, {"apellidos": "1234"}, {"email": "abc"}])
+def test_rechaza_nombres_sin_letras_y_correo_invalido(cambio):
+    with pytest.raises(ValidationError):
+        ClienteEntrada.model_validate({**BASE_CLIENTE, **cambio})
+
+
+@pytest.mark.parametrize("telefono", ["9876543210", "98765432100abc", "123456789"])
+def test_telefono_de_tienda_sigue_la_misma_regla(telefono):
+    with pytest.raises(ValueError):
+        validar_telefono(telefono)
+
+
+@pytest.mark.parametrize("documento", ["abc", "1234567", "123456789", "123456789012"])
+def test_documento_de_tienda_es_dni_o_ruc(documento):
+    with pytest.raises(ValueError):
+        validar_documento_tienda(documento)

@@ -112,8 +112,10 @@ Cambiar los valores por defecto no afecta a clientes ya registrados.
   - **Interés compensatorio**: interés de las compras y cuotas, más el compensatorio por mora.
   - **Capital**: precio de lista de las compras a fin de mes y amortización de las cuotas.
 - La parte de capital libera la línea de crédito.
-- Medio de pago (efectivo, Yape/Plin, transferencia): solo informativo, el pago ocurre
-  fuera de la app.
+- Medio de pago (efectivo, Yape, Plin, transferencia u otro): el dinero se mueve fuera de la
+  app, que no se conecta con ningún banco ni billetera. Antes de guardar el pago, el vendedor
+  confirma que recibió el dinero. En Yape registra el código de seguridad de 3 dígitos; en
+  Plin y transferencia, el banco y la referencia de la operación.
 - Cada pago genera una **constancia** con el desglose, visible para el cliente.
 - Un pago no se borra: se **anula** indicando el motivo (queda registrado).
 - Fuera de alcance por ahora: adelantar pagos de compras que aún no entran en un corte

@@ -40,6 +40,8 @@ de punto flotante (`Float`), para cumplir el redondeo que exige el Anexo A.
 | tipo_cambio | Tipo de cambio entre la moneda del producto y la del cliente | Decimal(8,3) | > 0 | #0.000 | Valor del día (API) | Solo si las monedas difieren |
 | fecha_pago_efectivo | Fecha en que el cliente paga | Date | ≤ hoy | dd/mm/aaaa | Hoy | — |
 | medio_pago | Medio con que se pagó | Enum | Efectivo, Yape, Plin, transferencia, otro | Texto | Efectivo | Solo informativo |
+| entidad_pago | Banco donde se verificó el ingreso | Texto(40) | 2 – 40 caracteres | Texto | — | Obligatorio en Plin y transferencia |
+| referencia_pago | Código o referencia de la operación | Texto(40) | Yape: 3 dígitos; Plin y transferencia: 4 – 40 caracteres | Texto | — | Obligatorio en pagos digitales |
 | k | Cantidad de estados de cuenta a pagar | Integer | 1 – pendientes | # | 1 | Se pagan completos, del más antiguo al más reciente |
 
 ### Datos de salida
