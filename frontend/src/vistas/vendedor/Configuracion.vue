@@ -50,8 +50,8 @@ async function guardar() {
         <div class="grilla">
           <label class="campo"><span>Nombre</span><input v-model="datos.nombre" required /></label>
           <label class="campo"><span>Giro <Ayuda texto="Bodega, frutería, carnicería, peluquería, spa, etc." /></span><input v-model="datos.giro" required /></label>
-          <label class="campo"><span>DNI o RUC</span><input v-model="datos.documento" inputmode="numeric" /></label>
-          <label class="campo"><span>Teléfono</span><input v-model="datos.telefono" /></label>
+          <label class="campo"><span>DNI o RUC</span><input v-model.trim="datos.documento" inputmode="numeric" maxlength="11" pattern="[0-9]{8}|[0-9]{11}" title="DNI de 8 dígitos o RUC de 11 dígitos" /></label>
+          <label class="campo"><span>Teléfono</span><input v-model.trim="datos.telefono" inputmode="tel" maxlength="9" pattern="9[0-9]{8}" title="Celular de 9 dígitos que comienza con 9" /></label>
           <label class="campo ancho"><span>Dirección</span><input v-model="datos.direccion" /></label>
         </div>
       </section>

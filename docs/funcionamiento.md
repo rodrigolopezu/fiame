@@ -45,7 +45,11 @@ Cambiar los valores por defecto no afecta a clientes ya registrados.
 ## Catálogo
 
 - Productos/servicios con: descripción, marca, proveedor (opcional), unidad de medida,
-  imagen, precio contado, precio de lista (crédito) y si permite pago en cuotas.
+  imagen, precio contado, precio de lista (crédito), si permite pago único a fin de mes y
+  si permite pago en cuotas. Al menos una modalidad debe estar habilitada.
+- En **Nueva venta**, el vendedor elige primero la modalidad para toda la venta. El catálogo
+  muestra únicamente los productos compatibles con ella; un producto que admite ambas aparece
+  tanto en el catálogo de fin de mes como en el de cuotas.
 - Sin inventario ni stock (fuera de alcance según el enunciado).
 
 ## Clientes
@@ -72,7 +76,14 @@ Cambiar los valores por defecto no afecta a clientes ya registrados.
   - **En cuotas** (solo productos que lo permiten): el vendedor elige el número de cuotas al
     registrar la venta, sin exceder el máximo del cliente. Método francés vencido ordinario,
     meses de 30 días, con periodo de gracia total capitalizado hasta la primera fecha de pago.
+- La modalidad se aplica a **todos los productos de la venta**. Todos deben permitir la modalidad
+  elegida; el sistema no cambia automáticamente una elección ya realizada.
+- Si unos productos solo admiten fin de mes y otros solo cuotas, se registran como ventas
+  separadas. Cada venta conserva así su propio cálculo, vencimiento o cronograma.
 - No se permite una venta que exceda el crédito disponible.
+- Si se reduce el límite por debajo del capital que el cliente ya debe, el disponible se muestra en
+  **S/ 0.00** (nunca negativo), se informa cuánto excede el límite y no se permiten nuevas ventas
+  hasta que un pago libere línea o se aumente el límite.
 - Una venta solo puede **anularse antes de ser incluida en un estado de cuenta**.
 - Si el cliente tiene un estado de cuenta **vencido**, no se le pueden registrar ventas nuevas.
   La tienda puede desactivar este bloqueo en su configuración.
@@ -101,8 +112,10 @@ Cambiar los valores por defecto no afecta a clientes ya registrados.
   - **Interés compensatorio**: interés de las compras y cuotas, más el compensatorio por mora.
   - **Capital**: precio de lista de las compras a fin de mes y amortización de las cuotas.
 - La parte de capital libera la línea de crédito.
-- Medio de pago (efectivo, Yape/Plin, transferencia): solo informativo, el pago ocurre
-  fuera de la app.
+- Medio de pago (efectivo, Yape, Plin, transferencia u otro): el dinero se mueve fuera de la
+  app, que no se conecta con ningún banco ni billetera. Antes de guardar el pago, el vendedor
+  confirma que recibió el dinero. En Yape registra el código de seguridad de 3 dígitos; en
+  Plin y transferencia, el banco y la referencia de la operación.
 - Cada pago genera una **constancia** con el desglose, visible para el cliente.
 - Un pago no se borra: se **anula** indicando el motivo (queda registrado).
 - Fuera de alcance por ahora: adelantar pagos de compras que aún no entran en un corte

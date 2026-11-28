@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app import modelos as m
 from app.bd import sesion
 from app.servicios import sistema
-from app.servicios.seguridad import crear_token, hash_clave, leer_token, verificar_clave
+from app.servicios.seguridad import crear_token, hash_clave, leer_token, normalizar_nombre_usuario, verificar_clave
 
 router = APIRouter(prefix='/api/auth', tags=['Autenticación'])
 ROLES = {'SUPERADMIN', 'ADMIN', 'VENDEDOR'}
@@ -60,7 +60,7 @@ def perfil(usuario: m.Usuario) -> dict:
 
 @router.post('/login')
 def iniciar_sesion(datos: Login, s: Session = Depends(sesion)):
-    usuario = s.scalar(select(m.Usuario).where(m.Usuario.usuario == datos.usuario.strip()))
+    usuario = s.scalar(select(m.Usuario).where(m.Usuario.usuario == normalizar_nombre_usuario(datos.usuario)))
     if usuario is None or not usuario.activo or not verificar_clave(datos.clave, usuario.password_hash):
         raise HTTPException(401, 'Usuario o contraseña incorrectos')
     if usuario.rol not in ROLES or (usuario.rol == 'SUPERADMIN') != (usuario.tienda_id is None):

@@ -55,6 +55,7 @@ export const vendedor = {
   guardarTienda: (datos) => put('/tienda', datos),
   tipoCambio: () => get('/tipo-cambio'),
   productos: () => get('/productos'),
+  subirImagenProducto: (datos) => post('/productos/imagen', datos),
   crearProducto: (datos) => post('/productos', datos),
   editarProducto: (id, datos) => put(`/productos/${id}`, datos),
   clientes: () => get('/clientes'),

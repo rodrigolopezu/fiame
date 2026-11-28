@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from app.dominio import CERO, ReglaDeNegocio as Rechazo, calcular_venta, convertir, fmt, liquidar, validar_venta
+from app.dominio import (CERO, ReglaDeNegocio as Rechazo, calcular_venta, convertir,
+                         disponible_de_linea, fmt, liquidar, validar_venta)
 from app.finanzas.fechas import dias_entre, fecha_pago_del_corte, sumar_meses
 from app.finanzas.redondeo import a_porcentaje
 from app.finanzas.tasas import Tasa
@@ -132,7 +133,8 @@ class Simulador:
     # -- utilidades
 
     def linea(self) -> e.LineaCredito:
-        return e.LineaCredito(limite=self.limite, usado=self.usado, disponible=self.limite - self.usado)
+        return e.LineaCredito(limite=self.limite, usado=self.usado,
+                              disponible=disponible_de_linea(self.limite, self.usado))
 
     def anotar(self, evento: int | None, fecha: date, tipo: str, resultado: str, mensaje: str):
         self.bitacora.append(e.RegistroBitacora(
@@ -190,7 +192,7 @@ class Simulador:
             modalidad=ev.modalidad, numero_cuotas=ev.numero_cuotas, max_meses=self.c.max_meses,
             todos_pago_unico=all(it.permite_pago_unico for it in ev.items),
             todos_cuotas=all(it.permite_cuotas for it in ev.items),
-            capital=capital, disponible=self.limite - self.usado, moneda=self.c.moneda,
+            capital=capital, disponible=disponible_de_linea(self.limite, self.usado), moneda=self.c.moneda,
             vencidos=[ec.codigo for ec in self.pendientes() if ec.fecha_pago < ev.fecha],
             bloquear_con_vencido=self.c.bloquear_con_vencido,
         )

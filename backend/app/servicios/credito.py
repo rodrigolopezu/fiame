@@ -14,7 +14,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import modelos as m
-from app.dominio import CERO, Liquidacion, ReglaDeNegocio, calcular_venta, convertir, liquidar, validar_venta
+from app.dominio import (CERO, Liquidacion, ReglaDeNegocio, calcular_venta, convertir,
+                         disponible_de_linea, liquidar, validar_venta)
 from app.finanzas.fechas import fecha_pago_del_corte, sumar_meses
 from app.servicios.sistema import auditar
 
@@ -115,7 +116,8 @@ def _generar_corte(s: Session, cliente: m.Cliente, corte: date) -> m.EstadoCuent
         fecha_pago=fecha_pago_del_corte(corte, cliente.dia_pago), moneda=cliente.moneda,
         tasa_compensatoria_id=cliente.tasa_compensatoria_id, tasa_moratoria_id=cliente.tasa_moratoria_id,
         total_capital=total_capital, total_interes=total_interes, total_a_pagar=total_capital + total_interes,
-        limite_credito=cliente.limite_credito, credito_usado=usado, credito_disponible=cliente.limite_credito - usado,
+        limite_credito=cliente.limite_credito, credito_usado=usado,
+        credito_disponible=disponible_de_linea(cliente.limite_credito, usado),
         # Un EC sin deuda nace pagado: así nunca figura como vencido ni bloquea ventas.
         estado="PAGADO" if total_capital + total_interes == 0 else "PENDIENTE",
     )
@@ -184,7 +186,9 @@ def registrar_venta(s: Session, cliente: m.Cliente, items: list[ItemPedido], mod
         modalidad=modalidad, numero_cuotas=numero_cuotas, max_meses=cliente.max_meses,
         todos_pago_unico=all(it.producto.permite_pago_unico for it in items),
         todos_cuotas=all(it.producto.permite_cuotas for it in items),
-        capital=capital, disponible=cliente.limite_credito - credito_usado(s, cliente), moneda=cliente.moneda,
+        capital=capital,
+        disponible=disponible_de_linea(cliente.limite_credito, credito_usado(s, cliente)),
+        moneda=cliente.moneda,
         vencidos=[ec.codigo for ec in vencidos(cliente, fecha)],
         bloquear_con_vencido=configuracion.bloquear_con_vencido,
     )
@@ -264,10 +268,11 @@ def _marcar_lineas(cliente: m.Cliente, ec: m.EstadoCuenta, pagado: bool):
 
 
 def registrar_pago(s: Session, cliente: m.Cliente, cantidad: int, medio: str, fecha: date,
-                   usuario: m.Usuario) -> m.Pago:
+                   usuario: m.Usuario, referencia: str | None = None,
+                   entidad: str | None = None) -> m.Pago:
     detalle = liquidacion(s, cliente, cantidad, fecha)
     pago = m.Pago(
-        fecha_pago=fecha, medio=medio, registrado_por=usuario.id,
+        fecha_pago=fecha, medio=medio, entidad=entidad, referencia=referencia, registrado_por=usuario.id,
         total_mora=sum((d.liquidacion.mora for d in detalle), CERO),
         total_interes=sum((d.liquidacion.interes for d in detalle), CERO),
         total_capital=sum((d.liquidacion.capital for d in detalle), CERO),
@@ -291,7 +296,8 @@ def registrar_pago(s: Session, cliente: m.Cliente, cantidad: int, medio: str, fe
     s.flush()
     auditar(s, usuario, "REGISTRAR_PAGO", "pago", pago.id, {
         "cliente": cliente.id, "estados_cuenta": [d.estado_cuenta.codigo for d in detalle],
-        "total": str(pago.total), "mora": str(pago.total_mora)})
+        "total": str(pago.total), "mora": str(pago.total_mora), "medio": medio,
+        "entidad": entidad, "referencia": referencia})
     return pago
 
 

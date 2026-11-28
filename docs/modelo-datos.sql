@@ -189,6 +189,8 @@ CREATE TABLE pago (
     id                BIGSERIAL      PRIMARY KEY,
     fecha_pago        DATE           NOT NULL,
     medio             VARCHAR(15)    NOT NULL CHECK (medio IN ('EFECTIVO', 'YAPE', 'PLIN', 'TRANSFERENCIA', 'OTRO')),
+    entidad           VARCHAR(40),
+    referencia        VARCHAR(40),
     total_mora        NUMERIC(12,2)  NOT NULL,
     total_interes     NUMERIC(12,2)  NOT NULL,
     total_capital     NUMERIC(12,2)  NOT NULL,

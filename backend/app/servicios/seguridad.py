@@ -10,10 +10,24 @@ import hmac
 import os
 import secrets
 import time
+import unicodedata
 
 SECRETO = os.environ.get("FIAME_SECRETO", "fiame-solo-desarrollo").encode()
 DURACION_SESION = 12 * 3600
 ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin 0/O ni 1/I
+
+
+def normalizar_nombre_usuario(usuario: str) -> str:
+    """Unifica tildes equivalentes para que el nombre se guarde y se busque siempre igual."""
+    return unicodedata.normalize("NFC", usuario.strip())
+
+
+def validar_nombre_usuario(usuario: str) -> str:
+    """Acepta letras Unicode (incluidas tildes y ñ), números y separadores seguros."""
+    usuario = normalizar_nombre_usuario(usuario)
+    if not all(caracter.isalnum() or caracter in "_.-" for caracter in usuario):
+        raise ValueError("usa solo letras (incluidas tildes y ñ), números, punto, guion o guion bajo")
+    return usuario
 
 
 def hash_clave(clave: str) -> str:

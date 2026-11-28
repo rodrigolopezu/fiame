@@ -28,6 +28,11 @@ def fmt(monto: Decimal, moneda: str) -> str:
     return f"{simbolo(moneda)} {monto:,.2f}"
 
 
+def disponible_de_linea(limite: Decimal, usado: Decimal) -> Decimal:
+    """Crédito que aún se puede usar; nunca se presenta como un monto negativo."""
+    return max(CERO, limite - usado)
+
+
 # ---------------------------------------------------------------- Ventas
 
 def convertir(importe: Decimal, moneda_origen: str, moneda_destino: str, tipo_cambio: Decimal | None,

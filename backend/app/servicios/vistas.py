@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app import modelos as m
-from app.dominio import CERO, calcular_score, HistorialEstado, liquidar
+from app.dominio import CERO, calcular_score, disponible_de_linea, HistorialEstado, liquidar
 from app.finanzas.redondeo import a_porcentaje
 from app.simulador import esquemas as e
 from app.servicios import credito
@@ -66,6 +66,8 @@ class PagoVista(e.PagoSalida):
     moneda: str
     estado: str
     motivo_anulacion: str | None
+    entidad: str | None = None
+    referencia: str | None = None
     registrado_por: str | None = None
 
 
@@ -194,7 +196,8 @@ def estado_cuenta_vista(s: Session, ec: m.EstadoCuenta, hoy: date) -> EstadoCuen
             for l in credito.lineas_del_corte(cliente, ec.fecha_corte)
         ],
         total_capital=ec.total_capital, total_interes=ec.total_interes, total_a_pagar=ec.total_a_pagar,
-        linea=e.LineaCredito(limite=ec.limite_credito, usado=ec.credito_usado, disponible=ec.credito_disponible),
+        linea=e.LineaCredito(limite=ec.limite_credito, usado=ec.credito_usado,
+                             disponible=disponible_de_linea(ec.limite_credito, ec.credito_usado)),
         vencidos_anteriores=anteriores, estado=estado, pagado_con=pago.id if pago else None, deuda_al_dia=deuda,
         pago=pago_del_estado,
     )
@@ -219,7 +222,7 @@ def pago_vista(p: m.Pago) -> PagoVista:
         total_mora=p.total_mora, total_interes=p.total_interes, total_capital=p.total_capital, total=p.total,
         linea_liberada=p.linea_liberada, cliente_id=cliente.id, cliente=cliente.nombre_completo,
         moneda=cliente.moneda,
-        estado=p.estado, motivo_anulacion=p.motivo_anulacion,
+        estado=p.estado, motivo_anulacion=p.motivo_anulacion, entidad=p.entidad, referencia=p.referencia,
         registrado_por=p.registrador.usuario if p.registrador else None,
     )
 
@@ -248,7 +251,8 @@ def _resumen_campos(s: Session, cliente: m.Cliente, hoy: date) -> dict:
         id=cliente.id, nombre=cliente.nombre_completo, tipo_documento=cliente.tipo_documento,
         numero_documento=cliente.numero_documento, telefono=cliente.telefono, moneda=cliente.moneda,
         estado=cliente.estado,
-        linea=e.LineaCredito(limite=cliente.limite_credito, usado=usado, disponible=cliente.limite_credito - usado),
+        linea=e.LineaCredito(limite=cliente.limite_credito, usado=usado,
+                             disponible=disponible_de_linea(cliente.limite_credito, usado)),
         deuda_pendiente=sum((ec.total_a_pagar for ec in pend), CERO), deuda_al_dia=deuda_al_dia,
         estados_vencidos=len(credito.vencidos(cliente, hoy)), proximo_vencimiento=min(proximos, default=None),
         score=score_de(s, cliente, hoy, usado), tiene_codigo=cliente.token_portal_hash is not None,

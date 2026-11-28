@@ -4,6 +4,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
+from app import semilla
 from app.bd import Base, Sesion, motor
 from app.main import app
 from app.semilla import CLAVE, CODIGOS, DUENO, SUPERADMIN, USUARIO, sembrar
@@ -50,6 +51,9 @@ def test_cada_rol_solo_entra_a_lo_suyo(c):
     assert c.get("/api/clientes", headers=vendedor).status_code == 200
     assert c.get("/api/clientes", headers=dueno).status_code == 403
     assert c.get("/api/clientes", headers=super_).status_code == 403
+    imagen = {"nombre": "producto.png", "contenido_base64": "dGV4dG8="}
+    assert c.post("/api/productos/imagen", json=imagen, headers=dueno).status_code == 403
+    assert c.post("/api/productos/imagen", json=imagen, headers=super_).status_code == 403
 
 
 def test_el_superadmin_crea_la_tienda_y_su_dueno_registra_vendedores(c):
@@ -61,6 +65,18 @@ def test_el_superadmin_crea_la_tienda_y_su_dueno_registra_vendedores(c):
     assert r.status_code == 201 and r.json()["tienda_id"] == tienda_id
     caja = entrar(c, "caja1", CLAVE_LARGA)
     assert c.get("/api/clientes", headers=caja).json() == []  # tienda nueva: no ve los clientes de otra
+
+
+def test_el_nombre_del_vendedor_acepta_tildes_y_enie(c):
+    dueno = entrar(c, DUENO)
+    r = c.post("/api/admin/vendedores", json={"usuario": "José_Ñ", "clave": CLAVE_LARGA}, headers=dueno)
+    assert r.status_code == 201, r.text
+    assert r.json()["usuario"] == "José_Ñ"
+    entrar(c, "José_Ñ", CLAVE_LARGA)
+
+    invalido = c.post("/api/admin/vendedores", json={"usuario": "José Pérez", "clave": CLAVE_LARGA}, headers=dueno)
+    assert invalido.status_code == 422
+    assert "tildes y ñ" in invalido.text
 
 
 def test_una_tienda_no_ve_ni_toca_lo_de_otra(c):
@@ -143,3 +159,11 @@ def test_el_portal_no_muestra_quien_registro_cada_cosa(c):
     r = c.post("/api/portal", json={"codigo": CODIGOS["45781236"]}).json()
     assert r["ventas"] and r["pagos"]
     assert all(x["registrado_por"] is None for x in r["ventas"] + r["pagos"])
+
+
+def test_sin_datos_de_prueba_no_se_crea_ninguna_cuenta(monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(semilla, "sembrar", lambda s: llamadas.append(s))
+    monkeypatch.setenv("FIAME_DATOS_PRUEBA", "0")
+    semilla.preparar()
+    assert llamadas == []

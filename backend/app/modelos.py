@@ -238,6 +238,8 @@ class Pago(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     fecha_pago: Mapped[date] = mapped_column(Date)
     medio: Mapped[str] = mapped_column(String(15))
+    entidad: Mapped[str | None] = mapped_column(String(40))
+    referencia: Mapped[str | None] = mapped_column(String(40))
     total_mora: Mapped[Decimal] = mapped_column(Dinero)
     total_interes: Mapped[Decimal] = mapped_column(Dinero)
     total_capital: Mapped[Decimal] = mapped_column(Dinero)

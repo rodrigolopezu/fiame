@@ -1,4 +1,5 @@
 <script setup>
+import { Ban, CalendarClock, CheckCircle2, Clock3, Package, ShoppingBag, WalletCards } from 'lucide-vue-next'
 import { dinero, fecha, teaTexto } from '../formato'
 import { diaMes, diaYFecha } from '../lenguaje'
 import { usarSimple } from '../vista'
@@ -16,34 +17,56 @@ const ESTADO_SIMPLE = { VIGENTE: 'Por pagar', PAGADA: 'Pagada', ANULADA: 'Anulad
 
 <template>
   <!-- Vista simple: qué se compró y cómo se paga -->
-  <article v-if="simple" class="panel">
-    <div class="entre">
-      <div>
-        <p class="suave chico">{{ venta.numero ? `Venta ${venta.numero} · ` : '' }}{{ diaYFecha(venta.fecha) }}<span v-if="venta.cliente"> · {{ venta.cliente }}</span><span v-if="venta.registrado_por"> · registrada por {{ venta.registrado_por }}</span></p>
-        <h3 class="frase">{{ venta.items.map((i) => i.descripcion).join(', ') }}</h3>
+  <article v-if="simple" class="venta-simple" :class="`venta-${venta.estado.toLowerCase()}`">
+    <header class="venta-cabecera">
+      <div class="venta-identidad">
+        <span class="venta-icono"><ShoppingBag :size="20" aria-hidden="true" /></span>
+        <div>
+          <p class="venta-sobretitulo">{{ venta.numero ? `Venta ${venta.numero} · ` : '' }}{{ diaYFecha(venta.fecha) }}<span v-if="venta.cliente"> · {{ venta.cliente }}</span></p>
+          <h3>{{ venta.items.map((i) => i.descripcion).join(', ') }}</h3>
+          <small v-if="venta.registrado_por">Registrada por {{ venta.registrado_por }}</small>
+        </div>
       </div>
-      <span class="fila">
+      <span class="venta-acciones">
         <slot name="acciones" />
-        <span class="etiqueta" :class="clase[venta.estado]">{{ ESTADO_SIMPLE[venta.estado] }}</span>
+        <span class="modalidad-venta"><WalletCards :size="13" aria-hidden="true" />{{ venta.modalidad === 'CUOTAS' ? `${venta.numero_cuotas} cuotas` : 'Fin de mes' }}</span>
+        <span class="estado-venta" :class="clase[venta.estado]">
+          <Clock3 v-if="venta.estado === 'VIGENTE'" :size="13" aria-hidden="true" />
+          <CheckCircle2 v-else-if="venta.estado === 'PAGADA'" :size="13" aria-hidden="true" />
+          <Ban v-else :size="13" aria-hidden="true" />
+          {{ ESTADO_SIMPLE[venta.estado] }}
+        </span>
       </span>
-    </div>
+    </header>
 
-    <ul class="lista">
-      <li v-for="(i, n) in venta.items" :key="n">
-        <span>{{ Number(i.cantidad) }} × {{ i.descripcion }}<span v-if="i.moneda !== venta.moneda" class="suave chico"> ({{ dinero(i.precio_lista, i.moneda) }} c/u, al cambio de {{ venta.tipo_cambio }})</span></span>
-        <strong>{{ dinero(i.subtotal, venta.moneda) }}</strong>
-      </li>
-    </ul>
+    <section class="productos-venta">
+      <div class="productos-titulo"><span>Productos de la venta</span><small>{{ venta.items.length }} {{ venta.items.length === 1 ? 'producto' : 'productos' }}</small></div>
+      <ul class="lista-productos">
+        <li v-for="(i, n) in venta.items" :key="n">
+          <span class="producto-icono"><Package :size="15" aria-hidden="true" /></span>
+          <span class="producto-datos"><strong>{{ i.descripcion }}</strong><small>{{ Number(i.cantidad) }} {{ Number(i.cantidad) === 1 ? 'unidad' : 'unidades' }}<template v-if="i.moneda !== venta.moneda"> · {{ dinero(i.precio_lista, i.moneda) }} c/u · TC {{ venta.tipo_cambio }}</template></small></span>
+          <strong class="producto-monto">{{ dinero(i.subtotal, venta.moneda) }}</strong>
+        </li>
+      </ul>
+    </section>
 
-    <p v-if="venta.modalidad === 'FIN_DE_MES'">
-      Se paga de una sola vez: <strong>{{ dinero(venta.total, venta.moneda) }}</strong> hasta el {{ diaYFecha(venta.fecha_pago) }}.
-      <span class="suave">Incluye {{ dinero(venta.interes, venta.moneda) }} de interés por {{ venta.dias }} días de crédito.</span>
-    </p>
-    <template v-else>
-      <p>
-        Se paga en <strong>{{ venta.numero_cuotas }} cuotas de {{ dinero(venta.cuotas[0].cuota, venta.moneda) }}</strong>, la primera el {{ diaYFecha(venta.cuotas[0].fecha_vencimiento) }}.
-        <span class="suave">Hasta el {{ diaMes(venta.fecha_pago) }} no se paga nada, pero esos {{ venta.dias }} días suman {{ dinero(venta.interes, venta.moneda) }} de interés, que se reparten en las cuotas.</span>
-      </p>
+    <section class="resumen-pago-venta">
+      <div class="pago-principal">
+        <span class="pago-icono"><WalletCards :size="19" aria-hidden="true" /></span>
+        <div>
+          <small>{{ venta.modalidad === 'FIN_DE_MES' ? 'Pago único' : `Plan de ${venta.numero_cuotas} cuotas` }}</small>
+          <strong>{{ venta.modalidad === 'FIN_DE_MES' ? dinero(venta.total, venta.moneda) : `${dinero(venta.cuotas[0].cuota, venta.moneda)} por cuota` }}</strong>
+          <p>{{ venta.modalidad === 'FIN_DE_MES' ? `Incluye ${dinero(venta.interes, venta.moneda)} de interés por ${venta.dias} días de crédito.` : `Incluye ${dinero(venta.interes, venta.moneda)} de interés por ${venta.dias} días de gracia, distribuido en las cuotas.` }}</p>
+        </div>
+      </div>
+      <div class="fecha-pago-venta">
+        <span class="fecha-icono"><CalendarClock :size="18" aria-hidden="true" /></span>
+        <div><small>{{ venta.modalidad === 'FIN_DE_MES' ? 'Paga hasta' : 'Primera cuota' }}</small><strong>{{ diaYFecha(venta.modalidad === 'FIN_DE_MES' ? venta.fecha_pago : venta.cuotas[0].fecha_vencimiento) }}</strong></div>
+      </div>
+    </section>
+
+    <div v-if="venta.modalidad === 'CUOTAS'" class="cronograma-simple">
+      <div class="cronograma-titulo"><span>Cronograma de cuotas</span><small>La línea se libera con cada pago</small></div>
       <div class="tabla-scroll">
         <table>
           <thead><tr><th>Cuota</th><th>Vence</th><th class="num">Monto</th><th>Estado</th></tr></thead>
@@ -57,7 +80,8 @@ const ESTADO_SIMPLE = { VIGENTE: 'Por pagar', PAGADA: 'Pagada', ANULADA: 'Anulad
           </tbody>
         </table>
       </div>
-    </template>
+      <p class="nota-gracia">El periodo de gracia termina el {{ diaMes(venta.fecha_pago) }}; desde allí comienzan los vencimientos mensuales.</p>
+    </div>
   </article>
 
   <!-- Vista detallada: cálculo completo -->
@@ -147,13 +171,63 @@ const ESTADO_SIMPLE = { VIGENTE: 'Por pagar', PAGADA: 'Pagada', ANULADA: 'Anulad
 </template>
 
 <style scoped>
-.datos { margin: 0; display: grid; gap: 8px 16px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-dt { font-size: 12px; color: var(--suave); }
+.datos { margin: 0; display: grid; gap: 10px 18px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+dt { font-size: 13px; color: var(--suave); }
 dd { margin: 0; font-variant-numeric: tabular-nums; }
-.frase { font-size: 16px; margin-top: 2px; }
-.formulas { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel-suave); border: 1px solid var(--linea); border-radius: var(--radio-chico); font-size: 13px; }
+.formulas { display: flex; flex-direction: column; gap: 6px; padding: 13px 15px; background: var(--panel-suave); border: 1px solid var(--linea); border-radius: var(--radio-chico); font-size: 14px; line-height: 1.5; }
 .formulas sup { font-size: 0.75em; line-height: 0; }
-.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.lista li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--linea); font-variant-numeric: tabular-nums; }
-.lista li:last-child { border-bottom: none; }
+.venta-simple { position: relative; overflow: hidden; border: 1px solid #e1e6ef; border-radius: 14px; background: #fff; box-shadow: 0 5px 20px rgb(30 41 59 / .045); }
+.venta-simple::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--marca); }
+.venta-simple.venta-pagada::before { background: var(--exito); }
+.venta-simple.venta-anulada { opacity: .72; }
+.venta-simple.venta-anulada::before { background: #98a2b3; }
+.venta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-bottom: 1px solid #e8ecf2; background: #fbfcfe; }
+.venta-identidad { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.venta-icono { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 12px; color: var(--marca); background: var(--marca-suave); }
+.venta-pagada .venta-icono { color: #087a61; background: var(--exito-suave); }
+.venta-anulada .venta-icono { color: #64748b; background: #eef1f5; }
+.venta-identidad > div { min-width: 0; }
+.venta-sobretitulo { color: #665f85; font-size: 12px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+.venta-identidad h3 { margin-top: 4px; overflow: hidden; color: #273248; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.venta-identidad small { display: block; margin-top: 4px; color: #667085; font-size: 12px; }
+.venta-acciones { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+.venta-acciones :deep(button.enlace) { padding: 6px 9px; border: 1px solid #efccd4; border-radius: 8px; color: #a8324c; background: #fffafb; font-size: 12px; }
+.modalidad-venta, .estado-venta { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.modalidad-venta { color: #526075; background: #eef1f5; }
+.estado-venta { color: var(--marca); background: var(--marca-suave); }
+.estado-venta:not(.info):not(.neutra) { color: #087a61; background: var(--exito-suave); }
+.estado-venta.neutra { color: #64748b; background: #eef1f5; }
+.productos-venta { margin: 16px 18px 0; overflow: hidden; border: 1px solid #e6eaf0; border-radius: 12px; }
+.productos-titulo, .cronograma-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; color: #526075; border-bottom: 1px solid #e6eaf0; background: #f8fafc; font-size: 13px; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; }
+.productos-titulo small, .cronograma-titulo small { color: #667085; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.lista-productos { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lista-productos li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #edf0f4; }
+.lista-productos li:last-child { border-bottom: 0; }
+.producto-icono { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #4d6f91; background: #edf4fa; }
+.producto-datos { display: flex; flex-direction: column; min-width: 0; }
+.producto-datos strong { overflow: hidden; color: #344054; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.producto-datos small { margin-top: 3px; color: #667085; font-size: 12px; }
+.producto-monto { color: #273248; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resumen-pago-venta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; margin: 16px 18px 18px; padding: 15px 16px; border: 1px solid #ddd8fa; border-radius: 12px; background: linear-gradient(120deg, #faf9ff, #f6f3ff); }
+.pago-principal { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pago-icono, .fecha-icono { display: grid; place-items: center; flex: 0 0 35px; height: 35px; border-radius: 10px; color: var(--marca); background: #ebe7ff; }
+.pago-principal > div, .fecha-pago-venta > div { display: flex; flex-direction: column; min-width: 0; }
+.pago-principal small, .fecha-pago-venta small { color: #667085; font-size: 12px; font-weight: 700; }
+.pago-principal strong { margin-top: 3px; color: #282143; font-size: 17px; }
+.pago-principal p { margin-top: 4px; color: #625c7d; font-size: 13px; line-height: 1.45; }
+.fecha-pago-venta { display: flex; align-items: center; gap: 9px; min-width: 175px; padding-left: 16px; border-left: 1px solid #ddd8fa; }
+.fecha-pago-venta strong { margin-top: 3px; color: #282143; font-size: 14px; text-transform: capitalize; }
+.cronograma-simple { margin: 0 18px 18px; overflow: hidden; border: 1px solid #e6eaf0; border-radius: 12px; }
+.cronograma-simple .tabla-scroll { padding: 0 10px; }
+.cronograma-simple th { padding-top: 10px; font-size: 12px; }
+.cronograma-simple td { font-size: 13px; }
+.nota-gracia { padding: 10px 12px; border-top: 1px solid #e8ecf2; color: #667085; background: #fbfcfe; font-size: 12px; line-height: 1.45; }
+@media (max-width: 650px) {
+  .venta-cabecera { align-items: flex-start; flex-direction: column; }
+  .venta-acciones { justify-content: flex-start; width: 100%; }
+  .venta-identidad h3 { white-space: normal; }
+  .resumen-pago-venta { grid-template-columns: 1fr; }
+  .fecha-pago-venta { min-width: 0; padding: 11px 0 0; border-top: 1px solid #ddd8fa; border-left: 0; }
+  .productos-venta, .resumen-pago-venta, .cronograma-simple { margin-inline: 12px; }
+}
 </style>

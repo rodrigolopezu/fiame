@@ -50,6 +50,7 @@ export const ACCIONES = {
   EDITAR_TIENDA: 'Configuración de la tienda',
   CREAR_PRODUCTO: 'Producto creado',
   EDITAR_PRODUCTO: 'Producto editado',
+  SUBIR_IMAGEN_PRODUCTO: 'Imagen de producto cargada',
   CREAR_CLIENTE: 'Cliente registrado',
   EDITAR_CLIENTE: 'Cliente editado',
   BAJA_CLIENTE: 'Cliente dado de baja',

@@ -108,8 +108,8 @@ onMounted(cargar)
         <div class="grilla">
           <label class="campo"><span>Nombre *</span><input v-model.trim="form.nombre" required minlength="2" maxlength="120" /></label>
           <label class="campo"><span>Giro *</span><input v-model.trim="form.giro" required minlength="2" maxlength="40" placeholder="Bodega, frutería…" /></label>
-          <label class="campo"><span>DNI o RUC</span><input v-model.trim="form.documento" maxlength="11" inputmode="numeric" /></label>
-          <label class="campo"><span>Teléfono</span><input v-model.trim="form.telefono" maxlength="15" /></label>
+          <label class="campo"><span>DNI o RUC</span><input v-model.trim="form.documento" maxlength="11" inputmode="numeric" pattern="[0-9]{8}|[0-9]{11}" title="DNI de 8 dígitos o RUC de 11 dígitos" /></label>
+          <label class="campo"><span>Teléfono</span><input v-model.trim="form.telefono" inputmode="tel" maxlength="9" pattern="9[0-9]{8}" title="Celular de 9 dígitos que comienza con 9" /></label>
           <label class="campo ancho"><span>Dirección</span><input v-model.trim="form.direccion" maxlength="200" /></label>
         </div>
         <h4>Valores por defecto del crédito</h4>

@@ -5,11 +5,12 @@ cronológico, así que los montos son los que calcularía el sistema.
 
 Reiniciar la base de datos:  python -m app.semilla --reiniciar
 """
+import os
 import sys
 from datetime import date
 from decimal import Decimal as D
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
 from app import modelos as m
@@ -113,8 +114,19 @@ def sembrar(s: Session) -> bool:
 
 
 def preparar():
-    """Crea las tablas y carga los datos de prueba si hace falta."""
+    """Crea las tablas y, salvo que FIAME_DATOS_PRUEBA sea 0, carga los datos de prueba."""
     Base.metadata.create_all(motor)
+    # `create_all` no agrega columnas a una base existente. Estas migraciones
+    # conservan los datos locales y añaden la trazabilidad usada para verificar pagos.
+    columnas_pago = {columna["name"] for columna in inspect(motor).get_columns("pago")}
+    if "entidad" not in columnas_pago:
+        with motor.begin() as conexion:
+            conexion.execute(text("ALTER TABLE pago ADD COLUMN entidad VARCHAR(40)"))
+    if "referencia" not in columnas_pago:
+        with motor.begin() as conexion:
+            conexion.execute(text("ALTER TABLE pago ADD COLUMN referencia VARCHAR(40)"))
+    if os.environ.get("FIAME_DATOS_PRUEBA", "1") == "0":
+        return
     with Sesion() as s:
         if sembrar(s):
             s.commit()

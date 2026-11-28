@@ -55,7 +55,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A(["Inicio: RegistrarVenta(cliente, productos,<br/>modalidad, n_cuotas, TC)"]) --> E[["subtotal ← r2(cantidad × precio_lista × TC) por producto<br/>capital ← Σ subtotal<br/>disponible ← límite − crédito usado<br/>corte, pago ← CalcularCiclo(fecha_compra, dia_corte, dia_pago)"]]
+    A(["Inicio: RegistrarVenta(cliente, productos,<br/>modalidad, n_cuotas, TC)"]) --> E[["subtotal ← r2(cantidad × precio_lista × TC) por producto<br/>capital ← Σ subtotal<br/>disponible ← max(0, límite − crédito usado)<br/>corte, pago ← CalcularCiclo(fecha_compra, dia_corte, dia_pago)"]]
     E --> C{"¿Cliente activo y sin<br/>bloqueo por EC vencido?"}
     C -->|No| X[/"Rechazar venta"/]
     C -->|Sí| G{"¿capital ≤ disponible?"}

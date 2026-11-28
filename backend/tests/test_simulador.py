@@ -183,6 +183,79 @@ def test_caso_2_cuota_pagada_con_mora(caso_2):
 BASE = {**CASO_1, "max_meses": 6}
 
 
+def test_venta_mixta_fin_de_mes_y_ambos_acepta_fin_de_mes():
+    """Una venta tiene una sola modalidad; basta que todos admitan fin de mes."""
+    evento = venta(
+        "2026-09-10",
+        item("Arroz", "22.00", permite_pago_unico=True, permite_cuotas=False),
+        item("Licuadora", "165.00", permite_pago_unico=True, permite_cuotas=True),
+    )
+    res = simular(BASE, [evento], "2026-09-15")
+
+    assert res["bitacora"][0]["resultado"] == "OK"
+    registrada = res["ventas"][0]
+    assert registrada["modalidad"] == "FIN_DE_MES"
+    assert registrada["capital"] == "187.00"
+    assert [i["descripcion"] for i in registrada["items"]] == ["Arroz", "Licuadora"]
+
+
+def test_venta_mixta_fin_de_mes_y_ambos_rechaza_cuotas():
+    """Un artículo incompatible impide financiar todo el carrito en cuotas."""
+    evento = venta(
+        "2026-09-10",
+        item("Arroz", "22.00", permite_pago_unico=True, permite_cuotas=False),
+        item("Licuadora", "165.00", permite_pago_unico=True, permite_cuotas=True),
+        modalidad="CUOTAS",
+        cuotas=3,
+    )
+    res = simular(BASE, [evento], "2026-09-15")
+
+    registro = res["bitacora"][0]
+    assert registro["resultado"] == "RECHAZADO"
+    assert "Algún producto no permite el pago en cuotas" in registro["mensaje"]
+    assert res["ventas"] == []
+
+
+def test_todos_los_productos_compatibles_aceptan_cuotas():
+    evento = venta(
+        "2026-09-10",
+        item("Licuadora", "165.00", permite_pago_unico=True, permite_cuotas=True),
+        item("Parlante", "100.00", permite_pago_unico=True, permite_cuotas=True),
+        modalidad="CUOTAS",
+        cuotas=3,
+    )
+    res = simular(BASE, [evento], "2026-09-15")
+
+    assert res["bitacora"][0]["resultado"] == "OK"
+    registrada = res["ventas"][0]
+    assert registrada["modalidad"] == "CUOTAS"
+    assert registrada["numero_cuotas"] == 3
+    assert len(registrada["cuotas"]) == 3
+
+
+@pytest.mark.parametrize(
+    "modalidad, cuotas, mensaje",
+    [
+        ("FIN_DE_MES", None, "Algún producto no permite el pago único a fin de mes"),
+        ("CUOTAS", 2, "Algún producto no permite el pago en cuotas"),
+    ],
+)
+def test_productos_sin_modalidad_comun_requieren_ventas_separadas(modalidad, cuotas, mensaje):
+    evento = venta(
+        "2026-09-10",
+        item("Solo fin de mes", "20.00", permite_pago_unico=True, permite_cuotas=False),
+        item("Solo cuotas", "80.00", permite_pago_unico=False, permite_cuotas=True),
+        modalidad=modalidad,
+        cuotas=cuotas,
+    )
+    res = simular(BASE, [evento], "2026-09-15")
+
+    registro = res["bitacora"][0]
+    assert registro["resultado"] == "RECHAZADO"
+    assert mensaje in registro["mensaje"]
+    assert res["ventas"] == []
+
+
 def test_estado_de_cuenta_sin_deuda_nace_pagado():
     res = simular(BASE, [venta("2026-10-10", item("Pan", "5.00")), pago("2026-10-26")], "2026-11-30")
     assert ec(res, "EC-2026-10")["estado"] == "PAGADO"
@@ -227,6 +300,19 @@ def test_cambio_de_tasa_solo_afecta_ventas_siguientes():
     primera, segunda = res["ventas"]
     assert primera["tasa_compensatoria"] == "TEA 24 %" and segunda["tasa_compensatoria"] == "TEA 48 %"
     assert ec(res, "EC-2026-09")["tea_compensatoria"] == "48.0000000"
+
+
+def test_bajar_limite_por_debajo_de_lo_usado_no_muestra_disponible_negativo():
+    res = simular(BASE, [
+        venta("2026-09-10", item("Arroz", "22.00")),
+        {"tipo": "CAMBIO_CONDICIONES", "fecha": "2026-09-11", "limite_credito": "10.00"},
+        venta("2026-09-12", item("Pan", "5.00")),
+    ], "2026-09-15")
+    cambio = next(r for r in res["bitacora"] if r["tipo"] == "CAMBIO_CONDICIONES")
+    segunda_venta = [r for r in res["bitacora"] if r["tipo"] == "VENTA"][1]
+    assert cambio["linea"] == {"limite": "10.00", "usado": "22.00", "disponible": "0.00"}
+    assert segunda_venta["resultado"] == "RECHAZADO"
+    assert "disponible S/ 0.00" in segunda_venta["mensaje"]
 
 
 def test_pago_de_dos_estados_en_orden():

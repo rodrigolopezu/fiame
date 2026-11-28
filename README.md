@@ -74,6 +74,39 @@ cd backend
 .venv/bin/python -m app.semilla --reiniciar
 ```
 
+## Cuentas y registro
+
+No hay registro público: cada cuenta la crea alguien con un rol superior.
+
+1. El **superadministrador** registra la tienda junto con su dueño (administrador).
+2. El **dueño** registra a los vendedores de su tienda.
+3. El **vendedor** configura la tienda, el catálogo y registra a los clientes.
+4. El **cliente** entra al portal con el código que le entrega el vendedor.
+
+Las contraseñas nuevas tienen al menos 12 caracteres.
+
+## Uso sin datos de prueba
+
+Para una instalación limpia, definir estas variables antes de arrancar el backend:
+
+| Variable | Para qué |
+|---|---|
+| `FIAME_DATOS_PRUEBA=0` | No crea la tienda ni las cuentas de prueba |
+| `FIAME_SECRETO` | Clave con la que se firman las sesiones; obligatoria fuera de desarrollo |
+| `FIAME_BD` | Dirección de la base de datos (por defecto, SQLite en `backend/fiame.db`) |
+| `FIAME_MEDIA` | Carpeta persistente de las fotos de productos; el servidor debe enviar `/media` al backend |
+
+Después de arrancar el backend una vez (crea las tablas), registrar al primer
+superadministrador (con el mismo `FIAME_BD`):
+
+```bash
+cd backend
+.venv/bin/python crear_superadmin.py
+```
+
+Pendiente antes de un uso real: el botón de adelantar la fecha sigue disponible para los
+vendedores, y para PostgreSQL falta agregar su controlador a `requirements.txt`.
+
 ## Datos de prueba
 
 | Qué | Dato |

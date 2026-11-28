@@ -1,12 +1,12 @@
 """Administración de vendedores de la tienda del usuario ADMIN."""
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from app import modelos as m
 from app.rutas_auth import Identidad, permitir_roles
-from app.servicios.seguridad import hash_clave
+from app.servicios.seguridad import hash_clave, validar_nombre_usuario
 from app.servicios.sistema import auditar
 
 router = APIRouter(prefix="/api/admin", tags=["Administración de tienda"])
@@ -14,8 +14,13 @@ SoloAdmin = Annotated[Identidad, Depends(permitir_roles("ADMIN"))]
 
 class NuevoVendedor(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
-    usuario: str = Field(min_length=3, max_length=60, pattern=r"^[a-zA-Z0-9_.-]+$")
+    usuario: str = Field(min_length=3, max_length=60)
     clave: str = Field(min_length=12, max_length=128)
+
+    @field_validator("usuario")
+    @classmethod
+    def usuario_valido(cls, valor: str) -> str:
+        return validar_nombre_usuario(valor)
 
 class EstadoVendedor(BaseModel):
     activo: bool
