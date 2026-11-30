@@ -3,9 +3,6 @@
 Reproduce el funcionamiento del sistema (docs/funcionamiento.md) para un solo cliente:
 avanza día por día desde el primer evento hasta `fecha_hasta`, procesa los eventos de
 cada día y, al cierre del día de corte (23:59:59), genera el estado de cuenta.
-
-Los algoritmos siguen docs/informe/07-algoritmo.md: RegistrarVenta, GenerarCronograma,
-GenerarCorte y RegistrarPago.
 """
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -177,7 +174,7 @@ class Simulador:
         except Rechazo as rechazo:
             self.anotar(indice, evento.fecha, evento.tipo, "RECHAZADO", str(rechazo))
 
-    # -- RegistrarVenta (7.4) y GenerarCronograma (7.5)
+    # -- Registrar venta y generar cronograma
 
     def registrar_venta(self, indice: int, ev: e.EventoVenta) -> str:
         items = [
@@ -219,7 +216,7 @@ class Simulador:
         self.usado += capital
         return f"Venta {venta.numero}, {detalle}"
 
-    # -- GenerarCorte (7.6)
+    # -- Generar corte
 
     def generar_corte(self, dia: date):
         lineas = [LineaEC("COMPRA", v, None) for v in self.ventas
@@ -255,7 +252,7 @@ class Simulador:
             mensaje = f"{ec.codigo}: total a pagar {self.fmt(ec.total_a_pagar)} hasta el {ec.fecha_pago:%d/%m/%Y}"
         self.anotar(None, dia, "CORTE", "OK", mensaje)
 
-    # -- RegistrarPago (7.7)
+    # -- Registrar pago
 
     def registrar_pago(self, indice: int, ev: e.EventoPago) -> str:
         pendientes = self.pendientes()

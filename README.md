@@ -23,7 +23,7 @@ La aplicación tiene tres partes:
 ## Estructura
 
 ```
-docs/                    especificación, funcionamiento, modelo de datos, casos de prueba e informe
+docs/                    especificación, funcionamiento, modelo de datos y casos de prueba
 backend/
   app/finanzas/          núcleo financiero: tasas, fechas, cronograma, mora (funciones puras)
   app/dominio.py         reglas de negocio comunes: ventas, liquidación de pagos, score

@@ -1,7 +1,7 @@
 """Reglas de negocio del crédito, comunes al simulador y a la aplicación.
 
 No conoce la base de datos ni HTTP: recibe valores y devuelve resultados calculados.
-Implementa los algoritmos de docs/informe/07-algoritmo.md con el núcleo de `finanzas`.
+Implementa los cálculos de docs/especificacion-financiera.md con el núcleo de `finanzas`.
 """
 from dataclasses import dataclass, field
 from datetime import date
@@ -48,7 +48,7 @@ def convertir(importe: Decimal, moneda_origen: str, moneda_destino: str, tipo_ca
 def validar_venta(*, modalidad: str, numero_cuotas: int | None, max_meses: int,
                   todos_pago_unico: bool, todos_cuotas: bool, capital: Decimal, disponible: Decimal,
                   moneda: str, vencidos: list[str], bloquear_con_vencido: bool):
-    """Validaciones de RegistrarVenta (7.4) en el orden del algoritmo."""
+    """Validaciones al registrar una venta, en orden."""
     if bloquear_con_vencido and vencidos:
         raise ReglaDeNegocio(f"El cliente tiene estados de cuenta vencidos: {', '.join(vencidos)}")
     if capital > disponible:
@@ -89,7 +89,7 @@ class VentaCalculada:
 
 def calcular_venta(capital: Decimal, tasa: Tasa, fecha: date, dia_corte: int, dia_pago: int,
                    modalidad: str, numero_cuotas: int | None = None) -> VentaCalculada:
-    """Ciclo, interés a fin de mes o cronograma con gracia (7.4 y 7.5)."""
+    """Ciclo, interés a fin de mes o cronograma con gracia."""
     corte, pago = calcular_ciclo(fecha, dia_corte, dia_pago)
     dias = dias_entre(fecha, pago)
     tasa_periodo = tasa.efectiva(dias)
@@ -116,7 +116,7 @@ def calcular_venta(capital: Decimal, tasa: Tasa, fecha: date, dia_corte: int, di
 
 @dataclass
 class Liquidacion:
-    """Monto a pagar de un estado de cuenta en una fecha, con su desglose (7.7)."""
+    """Monto a pagar de un estado de cuenta en una fecha, con su desglose."""
     exigible: Decimal
     dias_mora: int
     tasa_compensatoria_mora: Decimal

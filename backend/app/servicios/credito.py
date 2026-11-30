@@ -2,7 +2,7 @@
 
 Cada operación recibe la fecha en que ocurre y, antes de nada, genera los cortes que
 falten hasta esa fecha. Así los estados de cuenta existen siempre que se necesitan, sin
-depender de una tarea programada (GenerarCorte, 7.6).
+depender de una tarea programada.
 """
 import threading
 from dataclasses import dataclass
@@ -85,7 +85,7 @@ def lineas_del_corte(cliente: m.Cliente, fecha_corte: date) -> list[LineaEC]:
     return sorted(lineas, key=lambda l: (l.venta.fecha_hora, l.venta.id))
 
 
-# ---------------------------------------------------------------- Cortes (7.6)
+# ---------------------------------------------------------------- Cortes
 
 def generar_cortes(s: Session, cliente: m.Cliente, hasta: date) -> list[m.EstadoCuenta]:
     """Genera los estados de cuenta de los cortes anteriores a `hasta` que falten.
@@ -150,7 +150,7 @@ def ponerse_al_dia(s: Session, hasta: date, tienda_id: int | None = None, client
             s.rollback()
 
 
-# ---------------------------------------------------------------- Ventas (7.4 y 7.5)
+# ---------------------------------------------------------------- Ventas
 
 @dataclass
 class ItemPedido:
@@ -232,7 +232,7 @@ def anular_venta(s: Session, venta: m.Venta, fecha: date, usuario: m.Usuario):
     auditar(s, usuario, "ANULAR_VENTA", "venta", venta.id, {"cliente": cliente.id, "capital": str(venta.capital)})
 
 
-# ---------------------------------------------------------------- Pagos (7.7)
+# ---------------------------------------------------------------- Pagos
 
 @dataclass
 class DetalleLiquidacion:

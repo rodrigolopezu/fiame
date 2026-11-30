@@ -1,4 +1,6 @@
 """Casos de prueba de docs/casos-de-prueba.md y reglas de negocio, a través de la API."""
+import json
+import re
 from decimal import Decimal
 
 import pytest
@@ -374,6 +376,19 @@ def test_ninguna_respuesta_muestra_tasas_efectivas_por_dias(caso_1, caso_2):
         "capital": "3000", "tasa": tasa("EFECTIVA", "10"), "dias": 40}).json())
     for r in respuestas:
         assert not TASAS_POR_DIAS & set(_claves(r))
+
+
+@pytest.mark.parametrize("periodo, valor, tea", [
+    ("MENSUAL", "2", "TEA 26.8241795 %"),   # 1.02^12 − 1
+    ("DIARIA", "0.05", "TEA 19.7163508 %"),  # 1.0005^360 − 1
+])
+def test_tasa_efectiva_de_otro_periodo_se_muestra_como_tea(periodo, valor, tea):
+    condiciones = {**CASO_1, "tasa_compensatoria": tasa("EFECTIVA", valor, periodo),
+                   "tasa_moratoria": tasa("EFECTIVA", valor, periodo)}
+    res = simular(condiciones, [venta("2026-09-10", item("Arroz", "22.00"))], "2026-09-30")
+    assert res["ventas"][0]["tasa_compensatoria"] == tea
+    texto = json.dumps(res, ensure_ascii=False)
+    assert not re.search(r"\bTE[SCTBMQD]\b", texto)
 
 
 def test_el_interes_es_capital_por_tea_elevada_a_dias_sobre_360(caso_1):

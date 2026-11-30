@@ -1,6 +1,6 @@
 # FiaMe — Casos de prueba
 
-Sección 6d del informe. Cada cifra se obtuvo aplicando
+Cada cifra se obtuvo aplicando
 [especificacion-financiera.md](especificacion-financiera.md) y puede recalcularse con
 `python3 referencia/casos.py`. La aplicación debe producir **exactamente** estos valores.
 

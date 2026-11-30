@@ -49,7 +49,7 @@ class SolicitudTasa(BaseModel):
 def convertir_tasa(s: SolicitudTasa):
     """Convierte una tasa a su TEA y, si se pide, a una nominal equivalente."""
     tasa = s.tasa.a_tasa()
-    respuesta = {"descripcion": tasa.descripcion(), "tea": a_porcentaje(tasa.tea()), "nominal": None}
+    respuesta = {"descripcion": tasa.descripcion_de_entrada(), "tea": a_porcentaje(tasa.tea()), "nominal": None}
     if s.nominal:
         respuesta["nominal"] = a_porcentaje(nominal_equivalente(
             tasa.efectiva(s.nominal.periodo.dias), s.nominal.periodo.dias,
