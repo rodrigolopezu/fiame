@@ -4,7 +4,7 @@ Fuente: Martín Senmache Sarmiento, J. M. (2025). *Matemática Financiera* (5.ª
 T-Asesora con Precisión S.A.C. / e-financebook.com. Lima, Perú.
 
 Resumen de las fórmulas y convenciones del libro que aplican a FiaMe, con la página
-donde aparecen, para citarlas en el informe. Las fórmulas se escriben con la notación
+donde aparecen, para citarlas. Las fórmulas se escriben con la notación
 del libro. Cada regla se verificó recalculando respuestas de ejercicios del libro.
 
 ## 1. Convenciones generales

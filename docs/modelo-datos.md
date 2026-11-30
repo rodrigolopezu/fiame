@@ -1,6 +1,6 @@
 # FiaMe — Modelo de datos
 
-Sección 8 del informe. Base de datos PostgreSQL. Nombres en español, `snake_case`,
+Base de datos PostgreSQL. Nombres en español, `snake_case`,
 tablas en singular.
 
 ## Convenciones

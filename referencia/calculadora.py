@@ -1,7 +1,7 @@
 """Calculadora de referencia de FiaMe.
 
 Implementa docs/especificacion-financiera.md con aritmética decimal exacta. Sirve para
-calcular los casos de prueba del informe y como oráculo para los tests de la aplicación.
+calcular los casos de prueba y como oráculo para los tests de la aplicación.
 """
 from dataclasses import dataclass
 from datetime import date

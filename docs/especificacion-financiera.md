@@ -1,7 +1,6 @@
 # FiaMe — Especificación financiera
 
-Reglas de cálculo del sistema. Corresponde a las secciones 6c (marco conceptual) y
-6d (datos de prueba) del informe. Todas las reglas aplican por igual a cualquier tienda.
+Reglas de cálculo del sistema. Todas las reglas aplican por igual a cualquier tienda.
 
 ## 0. Reglas obligatorias
 
