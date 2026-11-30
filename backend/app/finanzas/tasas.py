@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from .redondeo import r7
+from .redondeo import a_porcentaje, r7
 
 DIAS_ANIO = 360
 DIAS_MES = 30
@@ -89,15 +89,22 @@ class Tasa:
         return self.efectiva(DIAS_MES)
 
     def descripcion(self) -> str:
+        """Nombre con el que se muestra la tasa. Una efectiva siempre se presenta como su TEA,
+        sea cual sea el periodo en que se registró (R20)."""
+        if self.tipo == TipoTasa.EFECTIVA:
+            return f"TEA {a_porcentaje(self.tea()).normalize():f} %"
         abreviatura = {
             Periodo.ANUAL: "A", Periodo.SEMESTRAL: "S", Periodo.CUATRIMESTRAL: "C",
             Periodo.TRIMESTRAL: "T", Periodo.BIMESTRAL: "B", Periodo.MENSUAL: "M",
             Periodo.QUINCENAL: "Q", Periodo.DIARIA: "D",
         }[self.periodo]
-        valor = f"{self.valor.normalize():f} %"
+        return f"TN{abreviatura} {self.valor.normalize():f} % c. {self.capitalizacion.value.lower()}"
+
+    def descripcion_de_entrada(self) -> str:
+        """La tasa tal como se ingresó, para la calculadora que la convierte a TEA."""
         if self.tipo == TipoTasa.EFECTIVA:
-            return f"TE{abreviatura} {valor}"
-        return f"TN{abreviatura} {valor} c. {self.capitalizacion.value.lower()}"
+            return f"Tasa {self.periodo.value.lower()} {self.valor.normalize():f} %"
+        return self.descripcion()
 
 
 def nominal_equivalente(tep: Decimal, dias_tep: int, periodo: Periodo, capitalizacion: Periodo) -> Decimal:
