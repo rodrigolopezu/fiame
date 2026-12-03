@@ -7,8 +7,10 @@ import { useRouter } from 'vue-router'
 import { api, vendedor } from '../../api'
 import Ayuda from '../../components/Ayuda.vue'
 import CampoTasa from '../../components/CampoTasa.vue'
+import ConfirmarTasas from '../../components/ConfirmarTasas.vue'
 import { dinero, tasa as fTasa } from '../../formato'
 import { tasaSimple } from '../../lenguaje'
+import { excesoTope } from '../../topes'
 import { vista } from '../../vista'
 
 const props = defineProps({ id: { type: String, default: null } })
@@ -24,6 +26,7 @@ const avisoDocumento = ref('')
 const telefonoTocado = ref(false)
 const avisoTelefono = ref('')
 const creditoUsado = ref('0.00')
+const excesosPorConfirmar = ref(null)
 
 const excesoNuevoLimite = computed(() => Math.max(
   0, Number(creditoUsado.value || 0) - Number(datos.value?.limite_credito || 0),
@@ -184,10 +187,18 @@ watch(() => datos.value?.tipo_documento, (tipo, anterior) => {
   documentoTocado.value = Boolean(datos.value.numero_documento)
 })
 
-async function guardar() {
+async function guardar(confirmado = false) {
   documentoTocado.value = true
   telefonoTocado.value = true
   if (errorDocumento.value || errorTelefono.value) return
+  const excesos = ['compensatoria', 'moratoria']
+    .map((clase) => excesoTope(datos.value[`tasa_${clase}`], datos.value.moneda, clase))
+    .filter(Boolean)
+  if (excesos.length && !confirmado) {
+    excesosPorConfirmar.value = excesos
+    return
+  }
+  excesosPorConfirmar.value = null
   guardando.value = true
   error.value = ''
   try {
@@ -211,7 +222,7 @@ async function guardar() {
       </div>
     </header>
     <p v-if="error" class="aviso" role="alert">{{ error }}</p>
-    <form v-if="datos" class="formulario" autocomplete="off" @submit.prevent="guardar">
+    <form v-if="datos" class="formulario" autocomplete="off" @submit.prevent="guardar()">
       <section class="panel seccion-formulario seccion-personal">
         <header class="encabezado-seccion">
           <span class="icono-seccion icono-personal"><UserRound :size="20" aria-hidden="true" /></span>
@@ -324,14 +335,14 @@ async function guardar() {
         </div>
         <div class="tasas-grid">
           <div class="tasa-bloque">
-            <CampoTasa v-model="datos.tasa_compensatoria" :titulo="vista.simple ? 'Interés por el crédito' : 'Tasa compensatoria'" />
+            <CampoTasa v-model="datos.tasa_compensatoria" :moneda="datos.moneda" clase="compensatoria" :titulo="vista.simple ? 'Interés por el crédito' : 'Tasa compensatoria'" />
             <p class="chico resumen-tasa">
               <template v-if="vista.simple">Equivale a <strong>{{ teas.compensatoria ? `${tasaSimple(teas.compensatoria)} al año` : '—' }}</strong>; así se le informa al cliente.</template>
               <template v-else>TEA equivalente informada al cliente: <strong>{{ teas.compensatoria ? fTasa(teas.compensatoria) : '—' }}</strong></template>
             </p>
           </div>
           <div class="tasa-bloque tasa-mora">
-            <CampoTasa v-model="datos.tasa_moratoria" :titulo="vista.simple ? 'Recargo por atraso' : 'Tasa moratoria'" />
+            <CampoTasa v-model="datos.tasa_moratoria" :moneda="datos.moneda" clase="moratoria" :titulo="vista.simple ? 'Recargo por atraso' : 'Tasa moratoria'" />
             <p class="chico resumen-tasa">
               <template v-if="vista.simple">Equivale a <strong>{{ teas.moratoria ? `${tasaSimple(teas.moratoria)} al año` : '—' }}</strong>.</template>
               <template v-else>TEA moratoria equivalente: <strong>{{ teas.moratoria ? fTasa(teas.moratoria) : '—' }}</strong></template>
@@ -349,6 +360,7 @@ async function guardar() {
         </div>
       </footer>
     </form>
+    <ConfirmarTasas v-if="excesosPorConfirmar" :excesos="excesosPorConfirmar" @confirmar="guardar(true)" @cancelar="excesosPorConfirmar = null" />
   </div>
 </template>
 
