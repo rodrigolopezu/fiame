@@ -4,11 +4,14 @@ import { onMounted, ref } from 'vue'
 import { vendedor } from '../../api'
 import Ayuda from '../../components/Ayuda.vue'
 import CampoTasa from '../../components/CampoTasa.vue'
+import ConfirmarTasas from '../../components/ConfirmarTasas.vue'
+import { excesoTope } from '../../topes'
 import { vista } from '../../vista'
 
 const datos = ref(null)
 const error = ref('')
 const aviso = ref('')
+const excesosPorConfirmar = ref(null)
 
 function tasaEntrada(t) {
   return { tipo: t.tipo, periodo: t.periodo, valor: String(t.valor), capitalizacion: t.capitalizacion }
@@ -29,9 +32,18 @@ onMounted(async () => {
   } catch (e) { error.value = e.message }
 })
 
-async function guardar() {
+async function guardar(confirmado = false) {
   error.value = ''
   aviso.value = ''
+  const cfg = datos.value.configuracion
+  const excesos = ['compensatoria', 'moratoria']
+    .map((clase) => excesoTope(cfg[`tasa_${clase}`], cfg.moneda, clase))
+    .filter(Boolean)
+  if (excesos.length && !confirmado) {
+    excesosPorConfirmar.value = excesos
+    return
+  }
+  excesosPorConfirmar.value = null
   try {
     await vendedor.guardarTienda(datos.value)
     aviso.value = 'Configuración guardada. Los valores por defecto se aplican a los clientes nuevos.'
@@ -44,7 +56,7 @@ async function guardar() {
     <h1>Configuración</h1>
     <p v-if="error" class="aviso">{{ error }}</p>
     <p v-if="aviso" class="aviso info">{{ aviso }}</p>
-    <form v-if="datos" class="formulario" @submit.prevent="guardar">
+    <form v-if="datos" class="formulario" @submit.prevent="guardar()">
       <section class="panel">
         <h2>Datos de la tienda</h2>
         <div class="grilla">
@@ -65,8 +77,8 @@ async function guardar() {
           <label class="campo"><span>Día de corte</span><input v-model.number="datos.configuracion.dia_corte" type="number" min="1" max="28" /></label>
           <label class="campo"><span>Día de pago</span><input v-model.number="datos.configuracion.dia_pago" type="number" min="1" max="28" /></label>
         </div>
-        <CampoTasa v-model="datos.configuracion.tasa_compensatoria" :titulo="vista.simple ? 'Interés por el crédito (por defecto)' : 'Tasa compensatoria por defecto'" />
-        <CampoTasa v-model="datos.configuracion.tasa_moratoria" :titulo="vista.simple ? 'Recargo por atraso (por defecto)' : 'Tasa moratoria por defecto'" />
+        <CampoTasa v-model="datos.configuracion.tasa_compensatoria" :moneda="datos.configuracion.moneda" clase="compensatoria" :titulo="vista.simple ? 'Interés por el crédito (por defecto)' : 'Tasa compensatoria por defecto'" />
+        <CampoTasa v-model="datos.configuracion.tasa_moratoria" :moneda="datos.configuracion.moneda" clase="moratoria" :titulo="vista.simple ? 'Recargo por atraso (por defecto)' : 'Tasa moratoria por defecto'" />
         <label class="check">
           <input v-model="datos.configuracion.bloquear_con_vencido" type="checkbox" />
           No vender a clientes con estados de cuenta vencidos
@@ -75,6 +87,7 @@ async function guardar() {
       </section>
       <div class="fila"><button class="primario">Guardar</button></div>
     </form>
+    <ConfirmarTasas v-if="excesosPorConfirmar" :excesos="excesosPorConfirmar" @confirmar="guardar(true)" @cancelar="excesosPorConfirmar = null" />
   </div>
 </template>
 
