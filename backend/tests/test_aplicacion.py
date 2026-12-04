@@ -185,6 +185,22 @@ def test_flujo_completo_de_un_cliente_nuevo(cliente):
     assert despues["linea"]["usado"] == "44.00" and despues["estados_cuenta"][0]["estado"] == "PENDIENTE"
 
 
+def test_tasa_y_cantidad_enteras_no_salen_en_notacion_cientifica(cliente):
+    tienda = cliente.get("/api/tienda").json()
+    tienda["configuracion"]["tasa_compensatoria"] = {
+        "tipo": "NOMINAL", "periodo": "SEMESTRAL", "valor": "30", "capitalizacion": "DIARIA"}
+    tienda["configuracion"]["tasa_moratoria"] = {"tipo": "EFECTIVA", "periodo": "ANUAL", "valor": "36"}
+    r = cliente.put("/api/tienda", json=tienda)
+    assert r.status_code == 200, r.text
+    assert r.json()["configuracion"]["tasa_compensatoria"]["valor"] == "30"  # no "3E+1"
+
+    luis = cliente.post("/api/clientes", json=NUEVO).json()
+    arroz = next(p for p in cliente.get("/api/productos").json() if p["nombre"].startswith("Arroz"))
+    venta = cliente.post("/api/ventas", json={
+        "cliente_id": luis["id"], "items": [{"producto_id": arroz["id"], "cantidad": "10"}]}).json()
+    assert venta["items"][0]["cantidad"] == "10"  # no "1E+1"
+
+
 def test_bajar_el_limite_por_debajo_de_la_deuda_deja_disponible_en_cero(cliente):
     luis = cliente.post("/api/clientes", json=NUEVO).json()
     arroz = next(p for p in cliente.get("/api/productos").json() if p["nombre"].startswith("Arroz"))

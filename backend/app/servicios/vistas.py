@@ -108,9 +108,14 @@ class ClienteDetalle(ClienteResumen):
 
 # ---------------------------------------------------------------- Conversores
 
+def sin_ceros(x: Decimal) -> Decimal:
+    """Quita los ceros de sobra sin pasar a notación científica: 30.0000000 -> 30, no 3E+1."""
+    return Decimal(format(x.normalize(), "f"))
+
+
 def tasa_vista(t: m.Tasa) -> TasaVista:
     d = t.a_dominio()
-    return TasaVista(tipo=t.tipo, periodo=t.periodo, valor=t.valor.normalize(), capitalizacion=t.capitalizacion,
+    return TasaVista(tipo=t.tipo, periodo=t.periodo, valor=sin_ceros(t.valor), capitalizacion=t.capitalizacion,
                      descripcion=d.descripcion(), tea=a_porcentaje(t.tea))
 
 
@@ -122,7 +127,7 @@ def venta_vista(v: m.Venta, cliente: m.Cliente) -> VentaVista:
     return VentaVista(
         numero=v.id or 0, evento=0, fecha=v.fecha, modalidad=v.modalidad, numero_cuotas=v.numero_cuotas,
         moneda=v.moneda, tipo_cambio=v.tipo_cambio,
-        items=[e.ItemVentaSalida(descripcion=d.descripcion, cantidad=d.cantidad.normalize(),
+        items=[e.ItemVentaSalida(descripcion=d.descripcion, cantidad=sin_ceros(d.cantidad),
                                  precio_lista=d.precio_lista, moneda=d.moneda_producto, subtotal=d.subtotal)
                for d in v.detalle],
         capital=v.capital, tasa_compensatoria=v.tasa_compensatoria.a_dominio().descripcion(),
