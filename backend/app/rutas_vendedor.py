@@ -344,14 +344,18 @@ class VentaEntrada(BaseModel):
     items: list[ItemEntrada] = Field(min_length=1)
     modalidad: Literal["FIN_DE_MES", "CUOTAS"] = "FIN_DE_MES"
     numero_cuotas: int | None = Field(default=None, ge=1, le=36)
-    tipo_cambio: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=3)
+    tipo_cambio: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=3,
+                                        description="Solo se usa si no hay tipo de cambio SUNAT guardado")
 
 
 def _venta(c: Contexto, datos: VentaEntrada, confirmar: bool) -> tuple[m.Cliente, m.Venta]:
     cliente = _buscar_cliente(c, datos.cliente_id)
     items = [credito.ItemPedido(_buscar_producto(c, i.producto_id), i.cantidad) for i in datos.items]
+    tc = datos.tipo_cambio
+    if any(it.producto.moneda != cliente.moneda for it in items):
+        tc = tipo_cambio.para_cliente(c.s, c.hoy, cliente.moneda) or tc  # el oficial manda
     venta = credito.registrar_venta(c.s, cliente, items, datos.modalidad, datos.numero_cuotas,
-                                    datos.tipo_cambio, c.hoy, c.usuario, confirmar=confirmar)
+                                    tc, c.hoy, c.usuario, confirmar=confirmar)
     return cliente, venta
 
 

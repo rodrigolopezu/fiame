@@ -1,7 +1,8 @@
 """Tipo de cambio de referencia (soles por dólar).
 
 Se consulta a una API pública y se guarda en la tabla `tipo_cambio`. Si no hay conexión,
-se usa el último valor guardado. El vendedor siempre confirma el valor en cada venta.
+se usa el último valor guardado. Las ventas usan este valor oficial; solo si nunca se pudo
+obtener uno, el vendedor lo ingresa.
 """
 import json
 import urllib.request
@@ -36,3 +37,14 @@ def referencia(s: Session, fecha: date) -> m.TipoCambio | None:
         s.commit()
         return fila
     return s.scalar(select(m.TipoCambio).order_by(m.TipoCambio.fecha.desc()).limit(1))
+
+
+def para_cliente(s: Session, fecha: date, moneda_cliente: str) -> Decimal | None:
+    """Tipo de cambio que se aplica a una venta en otra moneda.
+
+    Cliente en dólares (la tienda recibirá dólares): compra. Cliente en soles: venta.
+    """
+    tc = referencia(s, fecha)
+    if tc is None:
+        return None
+    return tc.compra if moneda_cliente == "USD" else tc.venta
