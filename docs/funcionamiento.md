@@ -62,9 +62,15 @@ Cambiar los valores por defecto no afecta a clientes ya registrados.
 ## Moneda
 
 - La moneda del crédito es la del cliente; los precios del catálogo tienen su moneda.
-- Si difieren, el vendedor ingresa el **tipo de cambio** al registrar la venta. Se precarga
-  como referencia el tipo de cambio compra/venta obtenido de una API externa, y el valor
-  usado queda guardado en la venta.
+- Si difieren, la venta usa el **tipo de cambio oficial SUNAT** del día, obtenido de una API
+  externa (apis.net.pe) y guardado en la base de datos:
+  - cliente en dólares (producto en soles): tipo de cambio de **compra**, porque la tienda
+    recibirá dólares;
+  - cliente en soles (producto en dólares): tipo de cambio de **venta**.
+- El vendedor no lo modifica. Si la API no responde, se usa el último valor guardado; solo si
+  nunca se obtuvo uno, el vendedor lo ingresa.
+- El valor aplicado queda guardado en la venta, y desde ahí la deuda, los estados de cuenta y
+  los pagos van en la moneda del cliente.
 
 ## Ventas
 

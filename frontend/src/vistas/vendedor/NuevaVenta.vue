@@ -31,7 +31,6 @@ onMounted(async () => {
     clientes.value = cl.filter((c) => c.estado === 'ACTIVO')
     productos.value = pr.filter((p) => p.activo)
     referenciaTC.value = tc
-    if (tc) tipoCambio.value = tc.venta
   } catch (e) { error.value = e.message }
 })
 
@@ -46,6 +45,22 @@ const bloqueantesCambio = computed(() => cambioPendiente.value
   : [])
 const maximoCuotas = computed(() => cliente.value?.max_meses ?? 36)
 const otraMoneda = computed(() => cliente.value && carrito.value.some((l) => l.producto.moneda !== cliente.value.moneda))
+// Si el cliente debe en dólares, la tienda recibe dólares: se sugiere el tipo de cambio de compra.
+// Si debe en soles y el producto está en dólares, se sugiere el de venta.
+const sugerenciaTC = computed(() => {
+  if (!referenciaTC.value || !cliente.value) return null
+  return cliente.value.moneda === 'USD'
+    ? { tipo: 'compra', valor: referenciaTC.value.compra }
+    : { tipo: 'venta', valor: referenciaTC.value.venta }
+})
+const ayudaTC = computed(() => {
+  if (!sugerenciaTC.value) return 'Soles por dólar. No se pudo obtener el tipo de cambio SUNAT: ingresa el valor del día.'
+  const motivo = sugerenciaTC.value.tipo === 'compra'
+    ? 'el cliente pagará en dólares'
+    : 'el producto tiene precio en dólares y el cliente pagará en soles'
+  return `Soles por dólar. Se aplica el tipo de cambio oficial de ${sugerenciaTC.value.tipo} del ${referenciaTC.value.fecha} (${referenciaTC.value.fuente}) porque ${motivo}. Queda fijo en la venta.`
+})
+watch(sugerenciaTC, (nueva) => { if (nueva) tipoCambio.value = nueva.valor }, { immediate: true })
 const excesoLinea = computed(() => Math.max(
   0, Number(cliente.value?.linea?.usado || 0) - Number(cliente.value?.linea?.limite || 0),
 ).toFixed(2))
@@ -260,8 +275,9 @@ async function confirmar() {
               <input v-model.number="numeroCuotas" type="number" min="1" :max="maximoCuotas" step="1" />
             </label>
             <label v-if="otraMoneda" class="campo">
-              <span>Tipo de cambio <Ayuda :texto="`Soles por dólar. Referencia: ${referenciaTC ? `${referenciaTC.venta} (${referenciaTC.fuente})` : 'sin conexión'}.`" /></span>
-              <input v-model="tipoCambio" inputmode="decimal" placeholder="3.520" />
+              <span>Tipo de cambio <Ayuda :texto="ayudaTC" /></span>
+              <input v-model="tipoCambio" inputmode="decimal" placeholder="3.520" :readonly="Boolean(sugerenciaTC)" />
+              <small v-if="sugerenciaTC" class="sugerencia-tc">Oficial SUNAT · {{ sugerenciaTC.tipo }}</small>
             </label>
           </div>
         </section>
@@ -282,6 +298,7 @@ async function confirmar() {
 .pagina { display: flex; flex-direction: column; gap: 14px; }
 h1 { font-size: 22px; }
 .opciones-venta { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.sugerencia-tc { color: #667085; font-size: 12px; }
 .columnas { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .izquierda, .derecha { display: flex; flex-direction: column; gap: 14px; }
 .resumen-cliente { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }

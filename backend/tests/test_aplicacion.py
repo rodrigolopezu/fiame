@@ -201,6 +201,27 @@ def test_tasa_y_cantidad_enteras_no_salen_en_notacion_cientifica(cliente):
     assert venta["items"][0]["cantidad"] == "10"  # no "1E+1"
 
 
+def test_venta_en_otra_moneda_usa_el_tipo_de_cambio_sunat(cliente, monkeypatch):
+    from decimal import Decimal
+    from app.servicios import tipo_cambio
+    monkeypatch.setattr(tipo_cambio, "_consultar", lambda fecha: (Decimal("3.473"), Decimal("3.477")))
+    productos = cliente.get("/api/productos").json()
+    arroz = next(p for p in productos if p["nombre"].startswith("Arroz"))         # S/ 22.00
+    parlante = next(p for p in productos if p["moneda"] == "USD")                  # US$ 49.90
+
+    # Cliente en dólares que compra en soles: compra (3.473). El valor que envíe el vendedor no cuenta.
+    dolares = cliente.post("/api/clientes", json={**NUEVO, "moneda": "USD", "limite_credito": "100.00"}).json()
+    venta = cliente.post("/api/ventas", json={"cliente_id": dolares["id"], "tipo_cambio": "9.999",
+                                              "items": [{"producto_id": arroz["id"], "cantidad": "2"}]}).json()
+    assert (venta["tipo_cambio"], venta["capital"]) == ("3.473", "12.67")  # 44.00 / 3.473
+
+    # Cliente en soles que compra en dólares: venta (3.477).
+    soles = cliente.post("/api/clientes", json={**NUEVO, "numero_documento": "41234568"}).json()
+    venta = cliente.post("/api/ventas", json={"cliente_id": soles["id"],
+                                              "items": [{"producto_id": parlante["id"], "cantidad": "1"}]}).json()
+    assert (venta["tipo_cambio"], venta["capital"]) == ("3.477", "173.50")  # 49.90 × 3.477
+
+
 def test_bajar_el_limite_por_debajo_de_la_deuda_deja_disponible_en_cero(cliente):
     luis = cliente.post("/api/clientes", json=NUEVO).json()
     arroz = next(p for p in cliente.get("/api/productos").json() if p["nombre"].startswith("Arroz"))
