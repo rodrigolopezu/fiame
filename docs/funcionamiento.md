@@ -25,8 +25,8 @@ Documento vivo con las decisiones funcionales del sistema. Las reglas de cálcul
 - **Registro controlado:** las tiendas no se registran solas; las crea el superadministrador. Los
   vendedores los crea el administrador de cada tienda.
 
-> Pendiente de validar con el profesor: el enunciado (punto 1) menciona acceso del cliente
-> con usuario y clave; se propone reemplazarlo por un código.
+> El enunciado (punto 1) menciona acceso del cliente con usuario y clave. FiaMe lo resuelve
+> con un código de consulta que genera el vendedor: el cliente no necesita crear una cuenta.
 
 ## Configuración de la tienda (valores predeterminados)
 
@@ -112,7 +112,9 @@ Cambiar los valores por defecto no afecta a clientes ya registrados.
   - Hasta la fecha de pago (inclusive): el total del estado de cuenta. El interés
     compensatorio va hasta la fecha de pago pactada, aunque el cliente pague antes.
   - Después de la fecha de pago: el total más los **intereses por mora** (compensatorio
-    por mora + moratorio) calculados con los días reales de atraso.
+    por mora + moratorio), calculados sobre el capital inicial del estado de cuenta, no
+    sobre el monto con intereses. El compensatorio corre desde la compra hasta el pago
+    (menos el interés ya cobrado); el moratorio, solo por los días de atraso.
 - Cada pago se guarda desglosado según el orden de imputación del Anexo A:
   - **Mora**: interés moratorio.
   - **Interés compensatorio**: interés de las compras y cuotas, más el compensatorio por mora.

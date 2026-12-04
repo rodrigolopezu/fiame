@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from app.dominio import (CERO, ReglaDeNegocio as Rechazo, calcular_venta, convertir,
+from app.dominio import (CERO, BaseMora, ReglaDeNegocio as Rechazo, calcular_venta, convertir,
                          disponible_de_linea, fmt, liquidar, validar_venta)
 from app.finanzas.fechas import dias_entre, fecha_pago_del_corte, sumar_meses
 from app.finanzas.redondeo import a_porcentaje
@@ -84,6 +84,12 @@ class LineaEC:
     def libera_linea(self) -> Decimal:
         return self.cuota.libera_linea if self.cuota else self.venta.capital
 
+    @property
+    def base_mora(self) -> BaseMora:
+        if self.cuota:
+            return BaseMora(self.cuota.libera_linea)
+        return BaseMora(self.venta.capital, self.venta.dias, self.venta.interes)
+
 
 @dataclass
 class EstadoCuenta:
@@ -110,6 +116,11 @@ class EstadoCuenta:
     @property
     def total_a_pagar(self) -> Decimal:
         return self.total_capital + self.total_interes
+
+    @property
+    def bases_mora(self) -> list[BaseMora]:
+        """Capital inicial de cada línea: base de los intereses por mora."""
+        return [l.base_mora for l in self.lineas]
 
 
 # ---------------------------------------------------------------- Simulador
@@ -265,7 +276,7 @@ class Simulador:
         detalle = []
         for ec in pendientes[:ev.cantidad_estados]:
             liq = liquidar(ec.total_capital, ec.total_interes, ec.tasa_compensatoria, ec.tasa_moratoria,
-                           ec.fecha_pago, ev.fecha)
+                           ec.fecha_pago, ev.fecha, ec.bases_mora)
             libera = sum((l.libera_linea for l in ec.lineas), CERO)
             detalle.append(e.DetallePagoSalida(
                 estado_cuenta=ec.codigo, fecha_pago_pactada=ec.fecha_pago, exigible=liq.exigible,
@@ -339,7 +350,7 @@ class Simulador:
         if ec.estado == "PENDIENTE" and self.fecha_hasta > ec.fecha_pago:
             estado = "VENCIDO"
             liq = liquidar(ec.total_capital, ec.total_interes, ec.tasa_compensatoria, ec.tasa_moratoria,
-                           ec.fecha_pago, self.fecha_hasta)
+                           ec.fecha_pago, self.fecha_hasta, ec.bases_mora)
             deuda = e.DeudaAlDia(
                 fecha=self.fecha_hasta, dias_mora=liq.dias_mora,
                 interes_compensatorio=liq.interes_compensatorio_mora, interes_moratorio=liq.interes_moratorio,

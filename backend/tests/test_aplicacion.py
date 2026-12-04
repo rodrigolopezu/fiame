@@ -70,7 +70,7 @@ def test_historial_de_juan_coincide_con_el_simulador(cliente):
     ])
     assert resumen_estados(juan["estados_cuenta"]) == resumen_estados(sim["estados_cuenta"])
     assert [p["total"] for p in reversed(juan["pagos"])] == [p["total"] for p in sim["pagos"]]
-    assert [p["total_mora"] for p in reversed(juan["pagos"])] == ["0.00", "0.22", "0.00"]
+    assert [p["total_mora"] for p in reversed(juan["pagos"])] == ["0.00", "0.21", "0.00"]
     assert juan["linea"] == sim["linea"]
     licuadora = next(v for v in juan["ventas"] if v["modalidad"] == "CUOTAS")
     assert [c["cuota"] for c in licuadora["cuotas"]] == [c["cuota"] for c in sim["ventas"][1]["cuotas"]]
@@ -94,7 +94,7 @@ def test_historial_de_ana_coincide_con_el_simulador(cliente):
     esperado = next(e for e in sim["estados_cuenta"] if e["estado"] == "VENCIDO")
     assert vencido["deuda_al_dia"] == esperado["deuda_al_dia"]
     assert vencido["codigo"] == "EC-2026-08" and vencido["deuda_al_dia"]["dias_mora"] == 25
-    assert vencido["deuda_al_dia"]["recargo"] == "1.42"  # 32.14 − 30.72
+    assert vencido["deuda_al_dia"]["recargo"] == "1.40"  # 29.90 de capital: (1.46 − 0.82) compensatorio + 0.76 moratorio
     assert ana["score"]["semaforo"] == "ROJO"
     assert ana["ventas"][-1]["capital"] == "175.65"  # US$ 49.90 × 3.520
 

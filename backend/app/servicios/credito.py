@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import modelos as m
-from app.dominio import (CERO, Liquidacion, ReglaDeNegocio, calcular_venta, convertir,
+from app.dominio import (CERO, BaseMora, Liquidacion, ReglaDeNegocio, calcular_venta, convertir,
                          disponible_de_linea, liquidar, validar_venta)
 from app.finanzas.fechas import fecha_pago_del_corte, sumar_meses
 from app.servicios.sistema import auditar
@@ -74,6 +74,17 @@ class LineaEC:
     @property
     def libera_linea(self) -> Decimal:
         return self.cuota.libera_linea if self.cuota else self.venta.capital
+
+    @property
+    def base_mora(self) -> BaseMora:
+        if self.cuota:
+            return BaseMora(self.cuota.libera_linea)
+        return BaseMora(self.venta.capital, self.venta.dias, self.venta.interes)
+
+
+def bases_mora(cliente: m.Cliente, ec: m.EstadoCuenta) -> list[BaseMora]:
+    """Capital inicial de cada línea del estado de cuenta: base de los intereses por mora."""
+    return [l.base_mora for l in lineas_del_corte(cliente, ec.fecha_corte)]
 
 
 def lineas_del_corte(cliente: m.Cliente, fecha_corte: date) -> list[LineaEC]:
@@ -251,9 +262,10 @@ def liquidacion(s: Session, cliente: m.Cliente, cantidad: int, fecha: date) -> l
         raise ReglaDeNegocio(f"Se pueden pagar entre 1 y {len(pend)} estado(s) de cuenta")
     detalle = []
     for ec in pend[:cantidad]:
+        lineas = lineas_del_corte(cliente, ec.fecha_corte)
         liq = liquidar(ec.total_capital, ec.total_interes, ec.tasa_compensatoria.a_dominio(),
-                       ec.tasa_moratoria.a_dominio(), ec.fecha_pago, fecha)
-        libera = sum((l.libera_linea for l in lineas_del_corte(cliente, ec.fecha_corte)), CERO)
+                       ec.tasa_moratoria.a_dominio(), ec.fecha_pago, fecha, [l.base_mora for l in lineas])
+        libera = sum((l.libera_linea for l in lineas), CERO)
         detalle.append(DetalleLiquidacion(ec, liq, libera))
     return detalle
 
