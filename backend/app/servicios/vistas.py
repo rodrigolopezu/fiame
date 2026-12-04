@@ -161,7 +161,7 @@ def estado_cuenta_vista(s: Session, ec: m.EstadoCuenta, hoy: date) -> EstadoCuen
     if ec.estado == "PENDIENTE" and hoy > ec.fecha_pago:
         estado = "VENCIDO"
         liq = liquidar(ec.total_capital, ec.total_interes, ec.tasa_compensatoria.a_dominio(),
-                       ec.tasa_moratoria.a_dominio(), ec.fecha_pago, hoy)
+                       ec.tasa_moratoria.a_dominio(), ec.fecha_pago, hoy, credito.bases_mora(cliente, ec))
         deuda = e.DeudaAlDia(
             fecha=hoy, dias_mora=liq.dias_mora,
             interes_compensatorio=liq.interes_compensatorio_mora,
@@ -249,7 +249,7 @@ def _resumen_campos(s: Session, cliente: m.Cliente, hoy: date) -> dict:
     deuda_al_dia = CERO
     for ec in pend:
         liq = liquidar(ec.total_capital, ec.total_interes, ec.tasa_compensatoria.a_dominio(),
-                       ec.tasa_moratoria.a_dominio(), ec.fecha_pago, hoy)
+                       ec.tasa_moratoria.a_dominio(), ec.fecha_pago, hoy, credito.bases_mora(cliente, ec))
         deuda_al_dia += liq.total
     proximos = [ec.fecha_pago for ec in pend if ec.fecha_pago >= hoy]
     return dict(

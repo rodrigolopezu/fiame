@@ -129,18 +129,36 @@ class Liquidacion:
     total: Decimal
 
 
+@dataclass(frozen=True)
+class BaseMora:
+    """Lo que una línea del estado de cuenta aporta a los intereses por mora."""
+    capital: Decimal  # capital inicial: sin intereses ni gracia capitalizada
+    dias: int = 0  # días de compensatorio ya cobrados en el EC (compras a fin de mes)
+    interes: Decimal = CERO  # ese interés ya cobrado
+
+
 def liquidar(capital: Decimal, interes: Decimal, compensatoria: Tasa, moratoria: Tasa,
-             fecha_pago_pactada: date, fecha_pago: date) -> Liquidacion:
-    """Exigible + intereses por mora; desglose mora → interés compensatorio → capital (R5)."""
+             fecha_pago_pactada: date, fecha_pago: date, bases: list[BaseMora]) -> Liquidacion:
+    """Exigible + intereses por mora; desglose mora → interés compensatorio → capital (R5).
+
+    Ambos intereses corren sobre el capital inicial, no sobre el monto con intereses:
+    - Compensatorio: no se detiene en el vencimiento. Corre desde la compra hasta el pago
+      (días ya cobrados + días de mora) y se descuenta el interés que el EC ya cobró.
+    - Moratorio: solo por los días de mora.
+    """
     exigible = capital + interes
     dias_mora = max(0, dias_entre(fecha_pago_pactada, fecha_pago))
-    m = intereses_por_mora(exigible, compensatoria, moratoria, dias_mora)
+    m = intereses_por_mora(sum((b.capital for b in bases), CERO), compensatoria, moratoria, dias_mora)
+    compensatorio = m.interes_compensatorio
+    if dias_mora:
+        compensatorio = sum((r2(b.capital * compensatoria.efectiva(b.dias + dias_mora)) - b.interes
+                             for b in bases), CERO)
     return Liquidacion(
         exigible=exigible, dias_mora=dias_mora,
-        tasa_compensatoria_mora=m.tasa_compensatoria, interes_compensatorio_mora=m.interes_compensatorio,
+        tasa_compensatoria_mora=m.tasa_compensatoria, interes_compensatorio_mora=compensatorio,
         tasa_moratoria=m.tasa_moratoria, interes_moratorio=m.interes_moratorio,
-        mora=m.interes_moratorio, interes=interes + m.interes_compensatorio, capital=capital,
-        total=exigible + m.total,
+        mora=m.interes_moratorio, interes=interes + compensatorio, capital=capital,
+        total=exigible + compensatorio + m.interes_moratorio,
     )
 
 

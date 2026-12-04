@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { CalendarClock, FileText, ShoppingBag } from 'lucide-vue-next'
 import { dinero, fecha, teaTexto } from '../formato'
 import {
@@ -17,6 +18,16 @@ const props = defineProps({
 const simple = usarSimple(props)
 const clase = { PENDIENTE: 'info', VENCIDO: 'error', PAGADO: '' }
 const nombreCliente = () => props.nombre || props.ec.cliente
+
+// El compensatorio por mora corre sobre el capital desde la compra hasta hoy (las cuotas, desde
+// el vencimiento). Si todas las líneas tienen los mismos días, se muestra la fórmula completa.
+const hayCuotas = computed(() => props.ec.lineas.some((l) => l.cuota))
+const diasCompensatorio = computed(() => {
+  const deuda = props.ec.deuda_al_dia
+  if (!deuda) return null
+  const dias = new Set(props.ec.lineas.map((l) => (l.cuota ? 0 : l.dias)))
+  return dias.size === 1 ? [...dias][0] + deuda.dias_mora : null
+})
 </script>
 
 <template>
@@ -142,9 +153,10 @@ const nombreCliente = () => props.nombre || props.ec.cliente
     <div v-if="ec.deuda_al_dia" class="aviso">
       <strong>Vencido: {{ ec.deuda_al_dia.dias_mora }} días de atraso al {{ fecha(ec.deuda_al_dia.fecha) }}.</strong>
       Intereses por mora: <Termino clave="compensatorioMora">compensatorio</Termino> {{ dinero(ec.deuda_al_dia.interes_compensatorio, ec.moneda) }}
-      (exigible × [<Potencia :tea="ec.tea_compensatoria" :dias="ec.deuda_al_dia.dias_mora" menos-uno />]) +
+      <template v-if="diasCompensatorio !== null">(capital × [<Potencia :tea="ec.tea_compensatoria" :dias="diasCompensatorio" menos-uno />]<template v-if="!hayCuotas"> − {{ dinero(ec.total_interes, ec.moneda) }} ya cobrados</template>)</template>
+      <template v-else>(sobre el capital, desde la compra hasta hoy, menos el interés ya cobrado)</template> +
       <Termino clave="moratorio">moratorio</Termino> {{ dinero(ec.deuda_al_dia.interes_moratorio, ec.moneda) }}
-      (exigible × [<Potencia :tea="ec.tea_moratoria" :dias="ec.deuda_al_dia.dias_mora" menos-uno />]).
+      (capital × [<Potencia :tea="ec.tea_moratoria" :dias="ec.deuda_al_dia.dias_mora" menos-uno />]).
       Debe hoy <strong>{{ dinero(ec.deuda_al_dia.total_a_pagar, ec.moneda) }}</strong>.
     </div>
 

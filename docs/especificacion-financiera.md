@@ -26,7 +26,7 @@ Estas reglas no se discuten ni se reinterpretan al implementar. Vienen del enunc
 | R14 | Al cliente siempre se le informa la **TEA** equivalente. | D |
 | R15 | Días entre fechas: **días calendario exactos** (Actual/360). | D, L |
 | R16 | Cada monto de dinero se redondea **en el momento en que se obtiene**, y los cálculos siguientes usan el valor ya redondeado. | D, L |
-| R17 | En mora se cobran **a la vez** el interés compensatorio y el moratorio por los días de atraso, ambos sobre el monto exigible. | L |
+| R17 | En mora se cobran **a la vez** el interés compensatorio y el moratorio por los días de atraso, ambos sobre el capital inicial del EC (sin interés ni gracia capitalizada); el compensatorio corre desde la compra hasta el pago. | L |
 | R18 | En el cronograma francés, la cuota de cada periodo se calcula sobre el **saldo inicial del periodo** (Fórmula 67 del libro). | L |
 | R19 | Si una tasa nominal no indica capitalización, se asume **capitalización diaria**. | L |
 | R20 | En pantalla, reportes y calculadoras **solo se muestra la TEA**, y el interés de cualquier plazo se presenta como `(1 + TEA)^(días/360)`. Nunca se muestra una tasa efectiva de N días (TE11, TEM, TED…): confunde y está prohibido por el profesor. Una tasa efectiva registrada con otro periodo se muestra como su TEA. | P |
@@ -98,18 +98,28 @@ Base de 360 días (R1). Cada conversión es directa al plazo requerido (R12).
 
 ## 4. Mora
 
-- **Base**: el monto total exigible en la fecha de pago (capital + interés compensatorio de
-  las compras a fin de mes, o la cuota completa).
+- **Base**: el **capital inicial** que cobra el EC, no el monto capitalizado: el precio de
+  las compras a fin de mes (sin su interés) y, en las cuotas, la parte del capital original
+  de la venta (sin el interés de la cuota ni el de la gracia capitalizado). Es la misma
+  parte que libera la línea de crédito.
 - **Días de mora**: días calendario exactos desde la fecha de pago pactada hasta el pago
   efectivo.
 - Las tasas son las que el EC guardó al corte (las vigentes del cliente en ese momento).
-- Por esos días se cobran **dos intereses** sobre la misma base (R17):
+- Se cobran **dos intereses** sobre esa base (R17):
 
-      Interés compensatorio por mora = base × ((1 + TEA)^(días_mora / 360) − 1)
-      Interés moratorio             = base × ((1 + TEA_mora)^(días_mora / 360) − 1)
+      Compensatorio por mora = base × ((1 + TEA)^((días_compra + días_mora) / 360) − 1) − interés ya cobrado
+      Interés moratorio      = base × ((1 + TEA_mora)^(días_mora / 360) − 1)
 
+  El compensatorio no se detiene en el vencimiento: corre desde la compra hasta el pago, y
+  se descuenta el que el EC ya cobró hasta la fecha de pago pactada. En las cuotas el
+  interés ordinario es el del cronograma, así que el compensatorio por mora corre solo por
+  los días de mora (días_compra = 0, interés ya cobrado = 0).
+  Ejemplo: compra de S/ 41.70 el 10/11 (16 días, interés 0.57), vence el 26/11 y se paga el
+  31/01 (66 días de mora), TEA 36 % y moratoria 15 %: compensatorio
+  41.70 × (1.36^(82/360) − 1) − 0.57 = 3.03 − 0.57 = 2.46; moratorio
+  41.70 × (1.15^(66/360) − 1) = 1.08; total 42.27 + 2.46 + 1.08 = 45.81.
   Cada uno se redondea a 2 decimales por separado antes de sumarlo (R16).
-- Aplica igual a compras a fin de mes y a cuotas vencidas.
+- Cada línea del EC (compra o cuota) aporta su parte y se suman.
 - Se muestran en el ítem separado "Intereses por mora" (R11), con las dos líneas.
 - La mora **no se proyecta**. Se calcula con los días reales de atraso al momento de
   consultar o pagar. Un EC vencido no se arrastra al siguiente EC como deuda: sigue siendo

@@ -172,10 +172,11 @@ def test_caso_2_estado_octubre_incluye_compra_del_dia_de_corte(caso_2):
 def test_caso_2_cuota_pagada_con_mora(caso_2):
     assert ec(caso_2, "EC-2026-11")["total_a_pagar"] == "48.25"
     p = caso_2["pagos"][1]["detalle"][0]
-    assert (p["dias_mora"], p["tea_compensatoria"], p["interes_compensatorio_mora"]) == (10, "34.4888824", "0.40")
-    assert (p["tea_moratoria"], p["interes_moratorio"], p["total"]) == ("43.3071610", "0.48", "49.13")
-    assert (p["mora"], p["interes"], p["capital"]) == ("0.48", "4.94", "43.71")
-    assert p["recargo_mora"] == "0.88"  # 0.40 compensatorio + 0.48 moratorio
+    assert (p["dias_mora"], p["tea_compensatoria"], p["interes_compensatorio_mora"]) == (10, "34.4888824", "0.36")
+    assert (p["tea_moratoria"], p["interes_moratorio"], p["total"]) == ("43.3071610", "0.44", "49.05")
+    assert (p["mora"], p["interes"], p["capital"]) == ("0.44", "4.90", "43.71")
+    # Sobre el capital inicial (43.71), no sobre el exigible (48.25): 0.36 + 0.44
+    assert p["recargo_mora"] == "0.80"
     assert caso_2["linea"]["disponible"] == "668.06"
     assert ec(caso_2, "EC-2026-12")["estado"] == "PENDIENTE"
 
@@ -417,3 +418,38 @@ def test_calculadoras_devuelven_decimales_como_texto():
     r = cliente.post("/api/calculadora/interes", json={
         "capital": "3000", "tasa": tasa("NOMINAL", "18.5"), "fecha_inicio": "2010-02-14", "fecha_fin": "2011-09-13"})
     assert r.json()["valor_futuro"] == "4033.10"  # ej. 3-3
+
+
+
+def test_mora_sobre_el_capital_inicial_con_compensatorio_desde_la_compra():
+    """Caso del profesor: compra de 41.70 el 10/11, vence el 26/11 y se paga el 31/01.
+    Compensatorio sobre el capital por 82 días (desde la compra), menos el interés ya cobrado;
+    moratorio sobre el capital por los 66 días de atraso."""
+    from datetime import date
+    from decimal import Decimal as D
+
+    from app.dominio import BaseMora, liquidar
+    from app.finanzas.tasas import Periodo, Tasa, TipoTasa
+    comp = Tasa(TipoTasa.EFECTIVA, Periodo.ANUAL, D("36"))
+    mora = Tasa(TipoTasa.EFECTIVA, Periodo.ANUAL, D("15"))
+    liq = liquidar(D("41.70"), D("0.57"), comp, mora, date(2026, 11, 26), date(2027, 1, 31),
+                   [BaseMora(D("41.70"), 16, D("0.57"))])
+    assert liq.dias_mora == 66
+    assert liq.interes_compensatorio_mora == D("2.46")  # 41.70 × (1.36^(82/360) − 1) = 3.03, menos 0.57
+    assert liq.interes_moratorio == D("1.08")  # 41.70 × (1.15^(66/360) − 1)
+    assert liq.total == D("45.81")
+
+
+def test_mora_de_una_cuota_sobre_el_capital_original_sin_la_gracia():
+    """La cuota paga mora sobre su capital original, no sobre su amortización (que incluye
+    el interés de la gracia capitalizado) ni sobre la cuota completa."""
+    from datetime import date
+    from decimal import Decimal as D
+
+    from app.dominio import BaseMora, liquidar
+    from app.finanzas.tasas import Periodo, Tasa, TipoTasa
+    comp = Tasa(TipoTasa.EFECTIVA, Periodo.ANUAL, D("36"))
+    mora = Tasa(TipoTasa.EFECTIVA, Periodo.ANUAL, D("15"))
+    liq = liquidar(D("50.40"), D("1.20"), comp, mora, date(2026, 11, 26), date(2026, 12, 26),
+                   [BaseMora(D("50.00"))])
+    assert (liq.interes_compensatorio_mora, liq.interes_moratorio) == (D("1.30"), D("0.59"))
