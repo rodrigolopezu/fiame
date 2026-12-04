@@ -506,4 +506,4 @@ Parámetros del sistema. Solo desarrollo: guarda la fecha simulada para probar e
 | Cliente y tienda de un pago | A través de `pago_detalle` → `estado_cuenta` → `cliente` |
 | EC vencido | `estado = PENDIENTE` y hoy > `fecha_pago` |
 | Monto a pagar hoy de un EC vencido | `total_a_pagar` + intereses por mora a la fecha |
-| Score del cliente | A partir del historial de pagos (por definir) |
+| Score del cliente | Del historial de estados de cuenta exigibles: puntualidad (50), días de mora promedio (20), deuda vencida (20) y uso de la línea (10) |
