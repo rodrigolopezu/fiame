@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowRight, Calculator, FileText, Store } from 'lucide-vue-next'
+import { ArrowRight, FileText, Store } from 'lucide-vue-next'
 import Logo from '../components/Logo.vue'
 </script>
 
@@ -23,12 +23,6 @@ import Logo from '../components/Logo.vue'
         <strong>Soy cliente</strong>
         <span class="suave">Consulta tu estado de cuenta con el código que te dio la tienda.</span>
         <span class="ir">Consultar <ArrowRight :size="16" /></span>
-      </RouterLink>
-      <RouterLink to="/simulador" class="opcion secundaria">
-        <span class="icono"><Calculator :size="24" :stroke-width="1.8" /></span>
-        <strong>Simulador y calculadoras</strong>
-        <span class="suave">Herramienta de verificación de los cálculos financieros.</span>
-        <span class="ir">Abrir <ArrowRight :size="16" /></span>
       </RouterLink>
     </div>
   </main>
@@ -60,5 +54,4 @@ header p { font-size: 16px; line-height: 1.5; }
 .principal { background: var(--marca-degradado); border-color: transparent; color: #fff; box-shadow: 0 12px 32px rgb(91 61 245 / 0.3); }
 .principal .icono { background: rgb(255 255 255 / 0.18); color: #fff; }
 .principal .ir { color: #fff; }
-.secundaria .icono { background: var(--gris-suave); color: var(--suave); }
 </style>

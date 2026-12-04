@@ -107,7 +107,6 @@ function salir() {
     </main>
 
     <footer v-if="enMenu" class="pie chico">
-      <RouterLink to="/simulador">Simulador y calculadoras</RouterLink>
       <RouterLink to="/portal">Portal del cliente</RouterLink>
     </footer>
   </div>
